@@ -1,0 +1,100 @@
+@startuml CopyTec_Diagrama_Secuencia
+autonumber
+skinparam style strictuml
+
+' Configuración de colores consistentes con la marca
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+}
+skinparam participant {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #4285F4
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+skinparam box {
+    Padding 10
+    BackgroundColor #FAFAFA
+    BorderColor #E0E0E0
+}
+
+actor "Cajero / Operador" as Usuario
+box "Capa de Presentación (GUI)" #F1F3F4
+participant "VistaVenta (F1)" as Vista
+participant "ModalCobro (F12)" as Modal
+end box
+
+box "Capa de Negocio" #E8F0FE
+participant "ControladorVenta" as Control
+participant "TicketActual" as Ticket
+end box
+
+box "Capa de Datos" #E6F4EA
+participant "BaseDeDatos" as DB
+end box
+
+== Flujo A: Escaneo y Adición de Producto ==
+
+Usuario -> Vista : Escanea / Ingresa Código de Barras
+Activate Vista
+Vista -> Control : agregarProducto(codigoBarras)
+Activate Control
+
+Control -> DB : consultarProducto(codigoBarras)
+Activate DB
+DB --> Control : datosProducto (Precio, Existencia, IVA)
+Deactivate DB
+
+alt El producto existe y hay Stock
+    Control -> Ticket : agregarItem(producto, cantidad: 1)
+    Activate Ticket
+    Ticket -> Ticket : calcularSubtotal()
+    Ticket --> Control : itemAgregado
+    Deactivate Ticket
+
+    Control -> Vista : actualizarGrid(listaItems, totalActual)
+    Vista --> Usuario : Muestra renglón y Total en azul grande
+else Producto no existe o Sin Stock
+    Control --> Vista : mostrarAlerta("Producto no disponible")
+    Vista --> Usuario : Alerta visual en pantalla
+end
+
+Deactivate Control
+Deactivate Vista
+
+== Flujo B: Proceso de Cobro (Atajo F12) ==
+
+Usuario -> Vista : Presiona Tecla F12 (Cobrar)
+Activate Vista
+Vista -> Modal : abrirModal(totalActual)
+Activate Modal
+Deactivate Vista
+
+Usuario -> Modal : Ingresa "Pagó Con" (Efectivo/Tarjeta)
+Modal -> Control : procesarPago(montoPago, metodoPago)
+Activate Control
+
+Control -> Ticket : validarMonto(montoPago)
+Activate Ticket
+Ticket --> Control : pagoValido (Cambio calculado)
+Deactivate Ticket
+
+Control -> DB : guardarVenta(TicketActual)
+Activate DB
+DB -> DB : disminuirStock(Productos)
+DB --> Control : transaccionExitosa (Folio generado)
+Deactivate DB
+
+Control -> Control : dispararImpresionTicket()
+Control --> Modal : confirmarExito(cambio)
+Deactivate Control
+
+Modal --> Usuario : Muestra "Cambio: $X.XX" y dispara Ticket Físico
+Modal -> Vista : limpiarPantallaVenta()
+Activate Vista
+Deactivate Vista
+Destroy Modal
+
+@enduml

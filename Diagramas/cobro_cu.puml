@@ -1,0 +1,61 @@
+@startuml CopyTec_Usecase_Cobro
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+' Estilos visuales alineados con los diagramas anteriores
+skinparam rectangle {
+    BackgroundColor #FAFAFA
+    BorderColor #1A73E8
+    FontColor #333333
+}
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #34A853
+    ArrowColor #1A73E8
+}
+
+actor "Cajero / Operador" as Cajero
+
+rectangle "Subsistema: Ventana Modal de Cobro (CopyTec)" {
+    
+    ' Caso de uso principal
+    usecase "CU08: Procesar Cobro de Ticket" as UC_ProcesarCobro
+    
+    ' Modalidades de Pago (Especializaciones / Extensiones)
+    usecase "Pagar en Efectivo" as UC_Efectivo
+    usecase "Pagar con Tarjeta" as UC_Tarjeta
+    usecase "Pagar con Transferencia" as UC_Transferencia
+    usecase "Pagar con Método Mixto" as UC_Mixto
+    
+    ' Lógica interna (Inclusiones automáticas del sistema)
+    usecase "Calcular Cambio en Tiempo Real" as UC_Calculo
+    usecase "Validar Total de Artículos" as UC_ValidarArticulos
+    
+    ' Acciones de Finalización (Especializaciones del cierre)
+    usecase "Cobrar e Imprimir Ticket (F1)" as UC_Imprimir
+    usecase "Cobrar sin Imprimir (F2)" as UC_SinImprimir
+    usecase "Ingresar Notas al Ticket (F4)" as UC_Notas
+    usecase "Cancelar Operación (ESC)" as UC_Cancelar
+}
+
+' El cajero detona la acción principal de la ventana
+Cajero --> UC_ProcesarCobro
+
+' Relaciones de las formas de pago (Cómo se puede pagar)
+UC_ProcesarCobro <|-- UC_Efectivo
+UC_ProcesarCobro <|-- UC_Tarjeta
+UC_ProcesarCobro <|-- UC_Transferencia
+UC_ProcesarCobro <|-- UC_Mixto
+
+' Inclusiones obligatorias al procesar el cobro
+UC_ProcesarCobro ..> UC_Calculo : <<include>>
+UC_ProcesarCobro ..> UC_ValidarArticulos : <<include>>
+
+' Opciones y Atajos de teclado finales
+UC_ProcesarCobro <.. UC_Imprimir : <<extend>>
+UC_ProcesarCobro <.. UC_SinImprimir : <<extend>>
+UC_ProcesarCobro <.. UC_Notas : <<extend>>
+UC_ProcesarCobro <.. UC_Cancelar : <<extend>>
+
+@enduml

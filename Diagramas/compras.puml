@@ -1,0 +1,58 @@
+@startuml CopyTec_Usecase_Inventario
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+' Estilos consistentes con los módulos anteriores (Tonos morados/azules de inventario)
+skinparam rectangle {
+    BackgroundColor #FAFAFA
+    BorderColor #673AB7
+    FontColor #333333
+}
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #7E57C2
+    ArrowColor #673AB7
+}
+
+actor "Cajero / Operador" as Cajero
+actor "Administrador" as Admin
+
+' El Administrador puede hacer lo mismo que el cajero, pero tiene acceso exclusivo a las auditorías
+Admin --|> Cajero
+
+rectangle "Subsistema: Control de Inventario (F3 - CopyTec)" {
+    
+    ' Caso de uso base (Acceso al módulo)
+    usecase "CU12: Controlar Inventario y Stock" as UC_InventarioBase
+    
+    ' Funciones de la Barra de Control de Stock
+    usecase "Agregar Stock (Entrada Directa)" as UC_AgregarStock
+    usecase "Realizar Ajuste de Inventario\n(Mermas, Daños, Errores)" as UC_Ajustes
+    usecase "Consultar Alertas de Productos Bajos" as UC_Bajos
+    
+    ' Buscador común
+    usecase "Buscar Producto por Escáner/Manual" as UC_BuscarProd
+    
+    ' Reportes de Auditoría Logística (Exclusivos de Administración)
+    usecase "Generar Reporte de Inventario Global" as "" as UC_RepGlobal
+    usecase "Consultar Bitácora de Movimientos" as UC_RepMovimientos
+    usecase "Consultar Kardex de Inventario" as UC_Kardex
+}
+
+' Interacciones del Operador de Caja (Tareas operativas cotidianas)
+Cajero --> UC_InventarioBase
+Cajero --> UC_AgregarStock
+Cajero --> UC_Ajustes
+Cajero --> UC_Bajos
+
+' El buscador se incluye de manera obligatoria en el llenado de stock o los ajustes manuales
+UC_AgregarStock ..> UC_BuscarProd : <<include>>
+UC_Ajustes ..> UC_BuscarProd : <<include>>
+
+' Interacciones exclusivas del Administrador (Auditoría profunda)
+Admin --> UC_RepGlobal
+Admin --> UC_RepMovimientos
+Admin --> UC_Kardex
+
+@enduml

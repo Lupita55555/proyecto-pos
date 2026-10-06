@@ -1,0 +1,109 @@
+@startuml CopyTec_Secuencia_Cobro
+autonumber
+skinparam style strictuml
+
+' Paleta de colores consistente con la identidad visual elegida
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+}
+skinparam participant {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #34A853
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+skinparam box {
+    Padding 10
+    BackgroundColor #FAFAFA
+    BorderColor #E0E0E0
+}
+
+actor "Cajero / Operador" as Usuario
+box "Capa de Presentación (GUI)" #F1F3F4
+    participant "ModalCobro" as Vista
+end box
+
+box "Capa de Negocio" #E8F0FE
+    participant "ControladorCobro" as Control
+    participant "Ticket" as TicketObj
+    participant "Pago" as PagoObj
+end box
+
+box "Capa de Datos" #E6F4EA
+    participant "BaseDeDatos" as DB
+end box
+
+== Inicialización del Cobro ==
+Usuario -> Vista : Abre la ventana de cobro (F12)
+activate Vista
+Vista -> Control : inicializarMonto(totalTicket, totalArticulos)
+activate Control
+Control --> Vista : renderizarTotales(fuenteGrande, contadorArticulos)
+deactivate Control
+
+== Lógica de Cálculo de Cambio en Tiempo Real ==
+loop Por cada dígito introducido por el cajero
+    Usuario -> Vista : Ingresa monto en campo "Pagó Con"
+    Vista -> Control : calcularCambio(montoIngresado)
+    activate Control
+    Control -> Control : cambio = montoIngresado - totalTicket
+    Control --> Vista : mostrarCambio(cambio)
+    deactivate Control
+    Vista --> Usuario : Refresca etiqueta "Su Cambio" en tiempo real
+end
+
+== Flujo de Finalización de la Venta ==
+alt Atajo F1 (Cobrar e Imprimir) o F2 (Cobrar sin Imprimir)
+    Usuario -> Vista : Presiona F1 / F2
+    Vista -> Control : procesarFinalizacion(metodoSeleccionado, notasInput)
+    activate Control
+    
+    ' Gestión de Notas opcional (F4)
+    opt Cajero ingresó notas previamente
+        Control -> TicketObj : guardarNotas(notasInput)
+    end
+    
+    ' Instanciación y registro del Pago multimodal
+    Control -> PagoObj : crearInstanciaPago(metodoSeleccionado, montoIngresado)
+    activate PagoObj
+    PagoObj -> PagoObj : registrarPago()
+    PagoObj --> Control : pagoConfirmado
+    deactivate PagoObj
+    
+    Control -> TicketObj : asociarPago(pagoConfirmado)
+    Control -> TicketObj : cerrarTicket()
+    activate TicketObj
+    TicketObj -> TicketObj : setEstado("Pagado")
+    TicketObj --> Control : ticketCerrado
+    deactivate TicketObj
+    
+    ' Persistencia y actualización logística
+    Control -> DB : actualizarDatosVenta(TicketObj, PagoObj)
+    activate DB
+    DB -> DB : reducirExistenciasStock()
+    DB --> Control : confirmacionSQL
+    deactivate DB
+    
+    ' Bifurcación de salida física por hardware
+    alt Presionó F1 (Con impresión)
+        Control -> Control : enviarComandosImpresoraTickets()
+    else Presionó F2 (Sin impresión)
+        Control -> Control : omitirImpresion()
+    end
+    
+    Control --> Vista : notificarExito()
+    deactivate Control
+    Vista --> Usuario : Despliega confirmación final, entrega cambio e imprime (si aplica)
+    Vista -> Vista : cerrarYDestruirModal()
+    deactivate Vista
+
+else Atajo ESC (Cancelar)
+    Usuario -> Vista : Presiona ESC
+    activate Vista
+    Vista --> Usuario : Cierra modal y regresa a la venta intacta
+    destroy Vista
+end
+
+@enduml

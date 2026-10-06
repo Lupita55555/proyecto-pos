@@ -1,0 +1,99 @@
+@startuml CopyTec_Secuencia_Productos
+autonumber
+skinparam style strictuml
+
+' Paleta de colores consistente con la identidad de la marca (Catálogo)
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+}
+skinparam participant {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #4285F4
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+skinparam box {
+    Padding 10
+    BackgroundColor #FAFAFA
+    BorderColor #E0E0E0
+}
+
+actor "Administrador" as Admin
+box "Capa de Presentación (GUI)" #F1F3F4
+    participant "VistaProductos (F2)" as Vista
+end box
+
+box "Capa de Negocio" #E8F0FE
+    participant "CatalogoProductosController" as Control
+    participant "ProductoInstancia" as Prod
+end box
+
+box "Capa de Datos" #E6F4EA
+    participant "BaseDeDatos" as DB
+end box
+
+== Flujo: Alta de Producto con Cálculos en Tiempo Real ==
+
+Admin -> Vista : Selecciona "Nuevo" e ingresa "Código de Barras"
+activate Vista
+
+Admin -> Vista : Introduce "Precio Costo" y "Ganancia (%)"
+Vista -> Control : precalcularPrecioVenta(costo, porcentaje)
+activate Control
+
+' Cálculo matemático inmediato exigido por el contrato
+Control -> Prod : calcularPrecioVenta(costo, porcentaje)
+activate Prod
+Prod -> Prod : precioVenta = costo * (1 + (porcentaje / 100))
+Prod --> Control : precioVentaCalculado
+deactivate Prod
+
+Control --> Vista : mostrarPrecioVenta(precioVentaCalculado)
+deactivate Control
+Vista --> Admin : Refresca campo "Precio Venta" en tiempo real
+
+Admin -> Vista : Completa datos (Descripción, Depto, Stock Mínimo)
+Admin -> Vista : Presiona el botón "Guardar"
+
+Vista -> Control : registrarProducto(datosFormulario)
+activate Control
+
+Control -> DB : verificarDuplicidadCodigo(codigoBarras)
+activate DB
+DB --> Control : codigoDisponible (true)
+deactivate DB
+
+' Persistencia del nuevo registro
+Control -> DB : insertarProducto(datosFormulario)
+activate DB
+DB --> Control : confirmacionInsercionOK
+deactivate DB
+
+Control --> Vista : notificarExito("Producto guardado correctamente")
+deactivate Control
+Vista --> Admin : Muestra mensaje de éxito y limpia formulario
+deactivate Vista
+
+== Flujo Alterno: Herramientas Operativas de la Barra Superior ==
+
+Admin -> Vista : Presiona "Importar / Exportar"
+activate Vista
+Admin -> Vista : Selecciona archivo Excel/CSV con el catálogo masivo
+Vista -> Control : procesarImportacionMasiva(archivoPath)
+activate Control
+
+loop Por cada fila estructurada en el archivo Excel
+    Control -> DB : insertarOActualizarProducto(fila)
+    activate DB
+    DB --> Control : filaProcesadaOK
+    deactivate DB
+end
+
+Control --> Vista : mostrarResumenImportacion(totalRegistros)
+deactivate Control
+Vista --> Admin : Notifica cuántos productos se cargaron con éxito
+deactivate Vista
+
+@enduml

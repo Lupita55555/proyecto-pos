@@ -1,0 +1,93 @@
+@startuml CopyTec_Despliegue_Global
+left to right direction
+skinparam style strictuml
+
+' Paleta de colores institucional para la infraestructura
+skinparam node {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #4285F4
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+skinparam database {
+    BackgroundColor #FFFFFF
+    BorderColor #34A853
+    HeaderBackgroundColor #2E7D32
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+skinparam artifact {
+    BackgroundColor #FFF2CC
+    BorderColor #F1C232
+    FontColor #333333
+}
+skinparam cloud {
+    BackgroundColor #E8F0FE
+    BorderColor #4285F4
+    FontColor #333333
+}
+
+cloud "Servicios Externos (Internet)" as Cloud {
+    node "API Pasarela de Pagos" as APIDebito <<Cloud Service>> {
+        component "Procesador Bancario / Mercado Pago"
+    }
+}
+
+frame "Infraestructura Local del Negocio (CopyTec LAN)" {
+
+    ' Nodo del Servidor Local Central
+    node "Servidor Local Dedicado (PC Principal)" as Servidor <<Device>> {
+        node "Entorno de Base de Datos" as EnvDB {
+            database "CopyTecDB (SGBD Relacional)" as DB {
+                folder "Catálogo de Productos y Kits"
+                folder "Inventario, Kardex y Movimientos"
+                folder "Transacciones, Ventas y Turnos"
+            }
+        }
+    }
+
+    ' Nodo de la Terminal de Ventas (Pueden ser N cantidad de cajas)
+    node "Terminal Punto de Venta (PC Caja 1..N)" as PCCaja <<Device>> {
+        node "Runtime de Escritorio (OS Windows/Linux)" as WinOS {
+            artifact "CopyTecApp.exe" as AppClient <<Executable>> {
+                component "Módulo de Ventas (Pestañas Múltiples)" as ModVentas
+                component "Subsistema de Cobro (Modal F12)" as ModCobro
+                component "Controlador de Periféricos de Caja" as CtrlPerifericos
+            }
+        }
+    }
+
+    ' Nodo de la Oficina Administrativa
+    node "Estación de Trabajo (PC Administrador)" as PCAdmin <<Device>> {
+        node "Runtime de Escritorio" as AdminOS {
+            artifact "CopyTecAdminPortal.exe" as AppAdmin <<Executable>> {
+                component "Módulo Catálogo Maestro (F2)" as ModProd
+                component "Módulo Auditoría e Inventarios (F3)" as ModInv
+                component "Generador de Reportes y Kardex" as ModRep
+            }
+        }
+    }
+
+    ' Periféricos de hardware locales conectados a las cajas
+    node "Escáner Láser de Códigos" as Escaner <<Hardware Peripheral>>
+    node "Impresora de Tickets Térmica" as Impresora <<Hardware Peripheral>>
+    node "Terminal Física de Tarjetas" as Clip <<Hardware Peripheral>>
+
+}
+
+' --- CONEXIONES / MAPEO DE COMUNICACIÓN ---
+
+' Periféricos a la Computadora de Caja
+Escaner .up.> PCCaja : [USB / Emulación Teclado] \n Envía string de código de barras
+PCCaja .down.> Impresora : [Cable USB / Puerto Serial] \n Envía cola de impresión (F1/Reimprimir)
+Clip <.left.> PCCaja : [USB / Bluetooth] \n Sincronización de trazabilidad de pago
+
+' Conexiones de Red Local (LAN) con el Servidor Central
+PCCaja "1..*" ===> "1" Servidor : [TCP/IP - LAN Ethernet] \n Conexión JDBC/ODBC (Puerto 3306/5432)
+PCAdmin "1" ===> "1" Servidor : [TCP/IP - LAN Ethernet] \n Consultas CRUD y Reportes Analíticos
+
+' Comunicación de la Red Local hacia el Exterior (Internet)
+Clip .up.> APIDebito : [HTTPS / TLS 1.3] \n Valida transacciones electrónicas de tarjetas
+
+@enduml

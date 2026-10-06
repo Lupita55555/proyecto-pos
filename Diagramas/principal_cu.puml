@@ -1,0 +1,72 @@
+@startuml CopyTec_Casos_De_Uso
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+' Estilos visuales amigables
+skinparam rectangle {
+    BackgroundColor #FAFAFA
+    BorderColor #1A73E8
+    FontColor #333333
+}
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #4285F4
+    ArrowColor #1A73E8
+}
+
+actor "Cajero / Operador" as Cajero
+actor "Administrador" as Admin
+
+' El Administrador hereda las funciones del Cajero
+Admin --|> Cajero
+
+rectangle "Sistema Punto de Venta CopyTec" {
+
+    ' --- Módulo de Navegación y Operación Principal ---
+    usecase "CU01: Procesar Venta" as UC_Venta
+    usecase "CU02: Buscar Producto (F10)" as UC_Buscar
+    usecase "CU03: Vender Artículo Común (CTRL+P)" as UC_Comun
+    usecase "CU04: Aplicar Mayoreo (F11)" as UC_Mayoreo
+    usecase "CU05: Gestionar Flujo de Efectivo (F7 Entradas / F8 Salidas)" as UC_Flujo
+    usecase "CU06: Pausar Venta / Venta Pendiente (F6)" as UC_Pendiente
+    usecase "CU07: Modificar / Eliminar Productos del Ticket" as UC_ModificarTicket
+    usecase "CU08: Cobrar Ticket (F12)" as UC_Cobrar
+    usecase "CU09: Reimprimir Último Ticket" as UC_Reimprimir
+
+    ' --- Módulo de Caja ---
+    usecase "CU10: Realizar Corte de Caja (Arqueo)" as UC_Corte
+
+    ' --- Módulos Administrativos ---
+    usecase "CU11: Gestionar Catálogo de Productos (CRUD - F2)" as UC_Productos
+    usecase "CU12: Controlar Inventario y Stock (F3)" as UC_Inventario
+    usecase "CU13: Registrar Compras de Mercancía" as UC_Compras
+    usecase "CU14: Consultar Historial de Ventas y Análisis" as UC_Historial
+
+    ' --- Sesión ---
+    usecase "CU15: Cerrar Sesión (Salir)" as UC_Salir
+}
+
+' Relaciones del Cajero
+Cajero --> UC_Venta
+Cajero --> UC_Corte
+Cajero --> UC_Salir
+
+' Extensiones e inclusiones de la venta cotidiana
+UC_Venta <.. UC_Buscar : <<extend>>
+UC_Venta <.. UC_Comun : <<extend>>
+UC_Venta <.. UC_Mayoreo : <<extend>>
+UC_Venta <.. UC_Pendiente : <<extend>>
+UC_Venta <.. UC_ModificarTicket : <<extend>>
+UC_Venta ..> UC_Cobrar : <<include>>
+UC_Venta <.. UC_Reimprimir : <<extend>>
+
+Cajero --> UC_Flujo
+
+' Relaciones exclusivas del Administrador
+Admin --> UC_Productos
+Admin --> UC_Inventario
+Admin --> UC_Compras
+Admin --> UC_Historial
+
+@enduml

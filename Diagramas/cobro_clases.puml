@@ -1,0 +1,65 @@
+@startuml CopyTec_Clases_Cobro
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam style strictuml
+
+' Paleta de colores consistente
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #34A853
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+
+class VentanaModalCobro {
+    - txtPagoCon: double
+    - lblTotalACobrar: double
+    - lblCambio: double
+    - txtNotas: string
+    - lblTotalArticulos: int
+    + abrirModal(total: double, articulos: int): void
+    + capturarMontoPago(monto: double): void
+    + actualizarCambioRealTime(): void
+    + presionarF1_CobrarImprimir(): void
+    + presionarF2_CobrarSinImprimir(): void
+    + presionarF4_IngresarNotas(): void
+    + presionarESC_Cancelar(): void
+}
+
+class Pago {
+    - idPago: int
+    - montoTotal: double
+    - esMixto: boolean
+    + registrarPago(): boolean
+}
+
+class DetallePago {
+    - idDetallePago: int
+    - metodoPago: TipoPago
+    - montoMapeado: double
+}
+
+enum TipoPago {
+    EFECTIVO
+    TARJETA
+    TRANSFERENCIA
+}
+
+class Ticket {
+    - idTicket: int
+    - totalArticulos: int
+    - totalCobrado: double
+    - notas: string
+    - estado: string
+    + asociarPago(pago: Pago): void
+    + cerrarTicket(): void
+}
+
+' Relaciones y Multiplicidades
+VentanaModalCobro ..> Pago : "Configura y envía"
+Ticket "1" -- "1" Pago : "se liquida con" >
+Pago "1" *-- "1..*" DetallePago : "se compone de" >
+DetallePago --> TipoPago : "clasificado en"
+
+@enduml

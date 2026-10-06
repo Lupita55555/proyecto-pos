@@ -1,0 +1,78 @@
+@startuml CopyTec_Clases_Productos
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam style strictuml
+
+' Paleta de colores consistente (Verde para Catálogos/Inventarios)
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #1A73E8
+    HeaderBackgroundColor #4285F4
+    FontColor #333333
+    HeaderFontColor #FFFFFF
+}
+
+class CatalogoProductosController {
+    + crearProducto(p: Producto): boolean
+    + modificarProducto(p: Producto): boolean
+    + eliminarProducto(codigo: string): boolean
+    + importarDesdeExcel(archivoPath: string): int
+    + exportarAExcel(destPath: string): boolean
+    + obtenerReporteRotacion(codigo: string, fechaInicio: date, fechaFin: date): ReporteRotacion
+}
+
+class Producto {
+    - codigoBarras: int
+    - descripcion: string
+    - departamento: string
+    - tipoVenta: TipoVenta
+    - precioCosto: double
+    - porcentajeGanancia: double
+    - precioVenta: double
+    - precioMayoreo: double
+    - utilizaInventario: boolean
+    - existenciaActual: double
+    - stockMinimo: double
+    + calcularPrecioVenta(): void
+    + verificarAlertaStock(): boolean
+}
+
+enum TipoVenta {
+    UNIDAD_PIEZA
+    A_GRANEL
+    PAQUETE_KIT
+}
+
+class KitComponente {
+    - idComponente: int
+    - cantidadIncluida: double
+}
+
+class Promocion {
+    - idPromocion: int
+    - nombrePromocion: string
+    - precioOferta: double
+    - fechaInicio: datetime
+    - fechaFin: datetime
+    - estaActiva: boolean
+    + validarVigencia(): boolean
+}
+
+class ReporteRotacion {
+    - idReporte: int
+    - totalUnidadesVendidas: double
+    - ingresosGenerados: double
+    - periodoConsultado: string
+}
+
+' Relaciones y Multiplicidades
+CatalogoProductosController ..> Producto : "Administra (CRUD)"
+CatalogoProductosController ..> ReporteRotacion : "Genera"
+
+Producto --> TipoVenta : "se vende por"
+Producto "1" *-- "0..*" KitComponente : "contiene (si es Kit)"
+Producto "1" o-- "0..*" KitComponente : "forma parte de"
+
+Producto "1" -- "0..*" Promocion : "aplica a" >
+
+@enduml
