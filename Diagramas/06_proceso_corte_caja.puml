@@ -1,0 +1,34 @@
+@startuml Proceso de Arqueo de Caja y Cierre de Turno
+title Proceso de Arqueo de Caja y Cierre de Turno
+
+start
+:Usuario abre la pantalla de "Corte";
+:El sistema identifica el usuario activo, fecha, hora de inicio y terminal;
+
+:Seleccionar tipo de corte ("Hacer Corte de Cajero" o "Hacer Corte del Día");
+:Solicitar al Cajero el conteo a ciegas de dinero físico;
+:Cajero ingresa la cifra de efectivo en caja;
+
+partition "Procesamiento y Análisis Financiero" {
+  :Consultar ventas totales en el sistema durante el turno;
+  :Calcular desglose por métodos de pago (Efectivo, Tarjeta, Transferencias);
+  :Calcular entradas y salidas manuales de efectivo (F7/F8);
+  :Calcular devoluciones o cancelaciones de ventas;
+  :Calcular Ganancia Real (Precio Venta - Precio Costo);
+  :Desglosar Impuestos (IVA 16% cobrado y ventas gravadas);
+}
+
+partition "Auditoría de Caja" {
+  :Calcular Diferencia (Efectivo Declarado - Efectivo Esperado);
+  if (Diferencia == 0) then (Correcto)
+    :Caja cuadrada;
+  else (Discrepancia)
+    :Registrar faltante o sobrante para reporte de gerencia;
+  endif
+}
+
+:Generar Resumen Estadístico e Imprimir Reporte de Corte;
+:Cerrar Turno en el servidor y bloquear operaciones de venta del cajero;
+
+stop
+@enduml

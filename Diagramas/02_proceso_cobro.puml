@@ -1,0 +1,33 @@
+@startuml Proceso de Cobro de Ticket
+title Proceso de Cobro de Ticket (Ventana Modal)
+
+start
+:Desplegar Ventana Modal de Cobro;
+:Cargar Total a Cobrar y Contador de Artículos;
+:Seleccionar Método de Pago (Efectivo, Tarjeta, Mixto, Transferencia);
+
+if (¿Método requiere efectivo / monto manual?) then (sí)
+  :Cajero ingresa monto en campo "Pagó Con";
+  :Calcular cambio en tiempo real (Pagó Con - Total);
+  :Desplegar "Su Cambio" en pantalla;
+endif
+
+switch (¿Acción del usuario?)
+case ( F1 - Cobrar e Imprimir )
+  :Validar pago recibido >= Total;
+  :Descontar existencias en Base de Datos (Inventario);
+  :Registrar la transacción de venta;
+  :Enviar bytes de impresión a la ticketera física;
+  :Limpiar pantalla y cerrar ticket;
+case ( F2 - Cobrar sin Imprimir )
+  :Validar pago recibido >= Total;
+  :Descontar existencias en Base de Datos (Inventario);
+  :Registrar la transacción de venta silenciosamente;
+  :Limpiar pantalla y cerrar ticket;
+case ( ESC - Cancelar )
+  :Descartar proceso de cobro;
+  :Regresar a la pantalla de Venta manteniendo los artículos;
+endswitch
+
+stop
+@enduml

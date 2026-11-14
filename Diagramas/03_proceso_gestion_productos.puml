@@ -1,0 +1,39 @@
+@startuml Proceso de Gestión y Alta de Productos
+title Proceso de Gestión y Alta de Productos
+
+start
+:Administrador ingresa al catálogo de Productos (F2);
+:Selecciona opción "+ Nuevo" o "Modificar";
+:Ingresar / Escanear Código de Barras;
+:Ingresar Descripción y Departamento del producto;
+:Configurar Tipo de Venta (Por Unidad, A Granel, Kit/Paquete);
+
+partition "Cálculo de Precios en Tiempo Real" {
+  :Ingresar Precio Costo;
+  :Ingresar Porcentaje de Ganancia (ej: 20%);
+  :Calcular automáticamente: PrecioVenta = Costo * (1 + Ganancia / 100);
+  :Mostrar Precio Venta calculado en pantalla;
+  :Ingresar opcionalmente Precio Mayoreo;
+}
+
+partition "Configuración de Inventario" {
+  if (¿El producto utiliza inventario?) then (sí)
+    :Activar Checkbox "Utiliza Inventario";
+    :Ingresar Stock Actual (Existencia en este momento);
+    :Ingresar Stock Mínimo y Stock Máximo para alertas;
+  else (no)
+    :Desactivar control de stock (Servicios / Copias);
+  endif
+}
+
+:Presionar botón "Crear Artículo" / "Guardar";
+if (¿Código de barras es único?) then (sí)
+  :Guardar registro en la Base de Datos;
+  :Mostrar mensaje de confirmación "Producto guardado con éxito";
+  :Limpiar formulario;
+else (no)
+  :Mostrar error "El Código de Barras ya existe en el sistema";
+endif
+
+stop
+@enduml

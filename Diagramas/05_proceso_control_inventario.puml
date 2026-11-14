@@ -1,0 +1,26 @@
+@startuml Proceso General de Control e Ingreso de Inventario
+title Proceso General de Control e Ingreso de Inventario
+
+start
+:Usuario ingresa al apartado "Inventario" (F3);
+
+split
+  :Seleccionar "Agregar";
+  :Escanear Código de Producto;
+  :Ingresar cantidad de unidades físicas a incrementar;
+  :Actualizar stock global en Base de Datos;
+split again
+  :Seleccionar "Productos bajos en Inventario";
+  :Consultar Base de Datos buscando productos donde Stock Actual <= Stock Mínimo;
+  :Generar listado de alerta en pantalla para reabastecimiento;
+split again
+  :Seleccionar "Reportes / Kardex";
+  if (¿Tipo de consulta?) then (Reporte Global)
+    :Generar informe consolidado de existencias e inversión total;
+  else (Kardex / Movimientos)
+    :Desplegar historial filtrado por fechas de entradas, salidas y usuarios;
+  endif
+end split
+
+stop
+@enduml

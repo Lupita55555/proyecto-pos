@@ -1,0 +1,103 @@
+@startuml CopyTec_Flujo_General_Unificado
+title Diagrama de Flujo de Procesos Unificado - Sistema POS CopyTec
+
+start
+
+:Inicio de Sesión y Apertura de Turno\n(Validar Credenciales y Fondo Inicial);
+
+repeat :Retornar a Pantalla Principal;
+
+  partition "1. Pantalla Principal de Venta (F1)" {
+    :Seleccionar pestaña de Venta (Ticket 1 / Ticket 2);
+    
+    switch (¿Qué módulo o acción selecciona el usuario?)
+    
+    case ( Operación de Venta [F1] )
+      repeat
+        :Ingresar o escanear Código de Producto;
+        if (¿Producto existe y tiene stock?) then (sí)
+          :Agregar al Grid, calcular subtotal y actualizar Total;
+        else (no)
+          :Mostrar alerta ("Sin stock" o "No registrado");
+        endif
+      repeat while (¿Agregar más productos?) is (sí)
+      
+      switch (Acción sobre el Ticket)
+      case ( Presionar F11 / Eliminar )
+        :Aplicar Mayoreo o quitar línea y recalcular;
+      case ( Presionar F6 )
+        :Pausar Venta (Ticket Pendiente) y liberar pantalla;
+      case ( Presionar F7 / F8 )
+        :Registrar Entrada o Salida manual de efectivo;
+      case ( Presionar F12 - Cobrar )
+        
+        partition "2. Modal de Cobro (F12)" {
+          :Cargar Total a Cobrar y Artículos;
+          :Seleccionar Método (Efectivo, Tarjeta, Mixto, Transferencia);
+          if (¿Requiere efectivo / monto manual?) then (sí)
+            :Ingresar "Pagó Con" y calcular "Su Cambio" en tiempo real;
+          endif
+          
+          switch (Confirmación de Cobro)
+          case ( F1 - Cobrar e Imprimir )
+            :Validar monto, descontar stock en BD, guardar venta e imprimir ticket;
+          case ( F2 - Cobrar sin Imprimir )
+            :Validar monto, descontar stock en BD y guardar venta silenciosamente;
+          case ( ESC - Cancelar )
+            :Cerrar modal y regresar al ticket sin cobrar;
+          endswitch
+        }
+        
+      endswitch
+
+    case ( Catálogo de Productos [F2] )
+      partition "3. Pantalla de Productos (F2)" {
+        :Seleccionar "+ Nuevo" o "Modificar";
+        :Capturar Código, Descripción, Depto y Tipo (Unidad/Granel/Kit);
+        :Calcular Precio Venta automático (Costo + % Ganancia) y Mayoreo;
+        if (¿Utiliza inventario?) then (sí)
+          :Configurar Existencia Actual, Stock Mínimo y Máximo;
+        endif
+        if (¿Código de barras único?) then (sí)
+          :Guardar Producto en Base de Datos;
+        else (no)
+          :Mostrar error de código duplicado;
+        endif
+      }
+
+    case ( Control de Inventario [F3] )
+      partition "4 y 5. Pantalla de Inventario (F3)" {
+        switch (Sub-módulo de Inventario)
+        case ( + Agregar Stock )
+          :Escanear producto e ingresar unidades de entrada;
+          :Sumar al stock global en Base de Datos;
+        case ( Ajustes / Mermas )
+          :Escanear producto y definir Entrada/Salida + Motivo;
+          if (¿Requiere autorización?) then (sí)
+            :Validar credenciales de Admin/Gerente;
+          endif
+          :Actualizar stock en BD y registrar en Bitácora (Kardex);
+        case ( Alertas y Reportes )
+          :Consultar Productos Bajos (Stock <= Mínimo), Inventario Global o Kardex;
+        endswitch
+      }
+
+    case ( Corte de Caja )
+      partition "6. Pantalla de Corte y Arqueo" {
+        :Seleccionar Corte de Cajero o Corte del Día;
+        :Realizar conteo físico a ciegas e ingresar Efectivo Declarado;
+        :Procesar ventas, métodos de pago, entradas/salidas, ganancias e IVA (16%);
+        :Calcular Diferencia (Declarado - Esperado) para auditoría;
+        :Imprimir Reporte de Corte y consolidar datos;
+      }
+
+    endswitch
+  }
+
+repeat while (¿Continuar operando en el turno?) is (sí - No se ejecutó Corte/Salida)
+-> El usuario ejecutó el Corte de Caja y Cierre de Turno;
+
+:Bloquear sesión de venta y cerrar turno en el servidor;
+
+stop
+@enduml

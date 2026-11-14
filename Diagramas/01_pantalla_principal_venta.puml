@@ -1,0 +1,39 @@
+@startuml Proceso Principal de Venta
+title  Pantalla Venta
+
+start
+:Cajero inicia sesión y selecciona pestaña de Venta (Ticket 1 / Ticket 2);
+repeat
+  :Ingresar o escanear Código de Producto;
+  if (¿El producto existe en catálogo?) then (sí)
+    if (¿Tiene stock suficiente?) then (sí)
+      :Agregar producto a la lista (Grid de Venta);
+      :Calcular subtotal (Importe) y actualizar el Total global;
+      :Mostrar stock actual (Existencia) en la tabla;
+    else (no)
+      :Mostrar alerta "Sin stock / Existencias insuficientes";
+    endif
+  else (no)
+    :Mostrar alerta "Producto no registrado";
+  endif
+repeat while (¿Desea ingresar más productos?) is (sí)
+
+switch (Acción seleccionada en la pantalla de Venta)
+case ( Presionar F12 )
+  :Abrir Modal de Cobro;
+  stop
+case ( Presionar F6 )
+  :Pausar Venta (Venta Pendiente);
+  :Liberar pantalla para nuevo Ticket;
+  stop
+case ( Presionar F7 / F8 )
+  :Registrar Entrada o Salida de Efectivo;
+  stop
+case ( Presionar F11 )
+  :Aplicar Descuento de Mayoreo a producto seleccionado;
+case ( Presionar Eliminar )
+  :Quitar producto seleccionado del Grid y recalcular Total;
+endswitch
+
+stop
+@enduml

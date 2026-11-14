@@ -1,0 +1,165 @@
+@startuml CopyTec_Arquitectura_Procesos_Clases
+title Diagrama Arquitectónico de Procesos, Clases y Base de Datos - Sistema POS CopyTec
+
+skinparam swimlaneWidth 320
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+skinparam object {
+  BackgroundColor #E0F2FE
+  BorderColor #0284C7
+}
+
+|#E2E8F0|Capa de Presentación (GUI / Pantallas)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos / Servidor)|
+
+|Capa de Presentación (GUI / Pantallas)|
+start
+:Pantalla Login: "Comenzar Nuevo Turno"\nIngresa credenciales y Fondo Inicial;
+
+|Capa de Negocio (Clases y Objetos)|
+:Instanciar **Usuario** y **Turno**;
+:Ejecutar `Usuario.iniciarSesion()`;
+
+|Capa de Datos (Base de Datos / Servidor)|
+:<b>[BD: SELECT]</b> Validar `user_login`, `contrasenia_hash` y `rol`\nen tabla **Usuarios** y disponibilidad en **Caja/Terminal**;
+:<b>[BD: INSERT]</b> Crear registro en tabla **Turnos**\n(`estado_turno = 'Abierto'`, `monto_inicial`);
+
+|Capa de Presentación (GUI / Pantallas)|
+repeat :Desplegar **Pantalla Principal de Venta (F1)**\n(Pestañas Ticket 1 / Ticket 2);
+
+  switch (¿Módulo o acción seleccionada?)
+
+  case ( 1. Operación de Venta [F1] )
+    repeat
+      :Escanear o escribir `codigoBarras`;
+      
+      |Capa de Datos (Base de Datos / Servidor)|
+      :<b>[BD: SELECT]</b> Consultar **Producto** (`precioVenta`, `existencia`, `gravaIVA`);
+      
+      |Capa de Negocio (Clases y Objetos)|
+      if (¿Producto existe y tiene stock?) then (sí)
+        :Instanciar **Ticket** y **DetalleTicket**;
+        :Ejecutar `Ticket.agregarItem(Producto, cant)`\ny `DetalleTicket.calcularSubtotal()`;
+        
+        |Capa de Presentación (GUI / Pantallas)|
+        :Actualizar Grid de venta y Display Total azul;
+      else (no)
+        :Mostrar alerta ("Sin stock" o "No registrado");
+      endif
+    repeat while (¿Agregar más artículos?) is (sí)
+
+    |Capa de Presentación (GUI / Pantallas)|
+    switch (Acción sobre el Ticket)
+    case ( F11 Mayoreo / Eliminar )
+      |Capa de Negocio (Clases y Objetos)|
+      :Ejecutar `DetalleTicket.aplicarDescuentoMayoreo()`\no `Ticket.eliminarItem(idItem)`;
+    case ( F6 Pausar Venta )
+      :Ejecutar `Ticket.pausarTicket()` (`estado = 'Pendiente'`);
+    case ( F7 Entradas / F8 Salidas )
+      :Instanciar **MovimientoInventario** / **Movimientos_Caja**;
+      |Capa de Datos (Base de Datos / Servidor)|
+      :<b>[BD: INSERT]</b> Guardar flujo manual en **Movimientos_Caja**;
+    case ( F12 Cobrar Ticket )
+      |Capa de Presentación (GUI / Pantallas)|
+      :Abrir **VentanaModalCobro** (`abrirModal(total, articulos)`);
+      :Seleccionar **TipoPago** (`EFECTIVO`, `TARJETA`, `MIXTO`, `TRANSFERENCIA`);
+      if (¿Requiere cálculo de cambio?) then (sí)
+        :Capturar `txtPagoCon` -> `actualizarCambioRealTime()`;
+      endif
+      
+      switch (Confirmación de Cobro)
+      case ( F1 Cobrar e Imprimir / F2 Sin Imprimir )
+        |Capa de Negocio (Clases y Objetos)|
+        :Instanciar **Pago** y **DetallePago** (si `esMixto = true`);
+        :Ejecutar `Pago.registrarPago()`, `Ticket.asociarPago(Pago)`\ny `Ticket.cerrarTicket()`;
+        :Ejecutar `Producto.actualizarStock(-cantidad)`;
+        
+        |Capa de Datos (Base de Datos / Servidor)|
+        :<b>[BD: INSERT]</b> Guardar en **Ticket**, **Detalle_Venta**, **Pago** y **DetallePago**;
+        :<b>[BD: UPDATE]</b> Descontar `existenciaActual` en tabla **Productos**;
+        :<b>[BD: UPDATE]</b> Sumar venta a **Kardex_Turnos**;
+        
+        |Capa de Presentación (GUI / Pantallas)|
+        if (¿Presionó F1?) then (sí)
+          :Enviar bytes a Ticketera Física;
+        endif
+      case ( ESC Cancelar )
+        :Ejecutar `presionarESC_Cancelar()` y volver al Ticket;
+      endswitch
+    endswitch
+
+  case ( 2. Catálogo de Productos [F2] )
+    |Capa de Presentación (GUI / Pantallas)|
+    :Abrir Pantalla **Productos** (`+ Nuevo` / `Modificar`);
+    
+    |Capa de Negocio (Clases y Objetos)|
+    :Invocar **CatalogoProductosController**;
+    :Instanciar **Producto** (con Enum **TipoVenta**: `UNIDAD_PIEZA`, `A_GRANEL`, `PAQUETE_KIT`);
+    :Si es Kit, asociar **KitComponente**; si tiene oferta, validar **Promocion**;
+    :Ejecutar `Producto.calcularPrecioVenta()` (`Costo * (1 + %Ganancia/100)`);
+    
+    |Capa de Datos (Base de Datos / Servidor)|
+    :<b>[BD: SELECT]</b> Verificar unicidad de `codigoBarras` en **Productos**;
+    if (¿Código disponible?) then (sí)
+      :<b>[BD: INSERT / UPDATE]</b> Guardar registro en tabla **Productos** (y **KitComponente**);
+    else (no)
+      |Capa de Presentación (GUI / Pantallas)|
+      :Mostrar error "Código de barras duplicado";
+    endif
+
+  case ( 3. Control de Inventario [F3] )
+    |Capa de Presentación (GUI / Pantallas)|
+    :Abrir Pantalla **Inventario (F3)**;
+    switch (Sub-módulo seleccionado)
+    case ( + Agregar Stock / Compras )
+      |Capa de Negocio (Clases y Objetos)|
+      :Instanciar **CompraMercancia** -> `registrarEntrada()`;
+      :Ejecutar `Producto.actualizarStock(+cantidad)`;
+      |Capa de Datos (Base de Datos / Servidor)|
+      :<b>[BD: INSERT / UPDATE]</b> Registrar en **CompraMercancia** y sumar en **Productos**;
+    case ( Ajustes / Mermas )
+      |Capa de Negocio (Clases y Objetos)|
+      :Instanciar **Ajuste_Inventario**, **Detalle_Ajuste** y **MovimientoInventario**;
+      :Validar permisos con `Usuario.ValidarCredencialesPermisos()`;
+      |Capa de Datos (Base de Datos / Servidor)|
+      :<b>[BD: INSERT / UPDATE]</b> Guardar bitácora en **Ajuste_Inventario** y actualizar **Productos**;
+    case ( Alertas y Reportes )
+      |Capa de Negocio (Clases y Objetos)|
+      :Ejecutar `Producto.verificarAlertaStock()` y generar DTO **ReporteRotacion**;
+      |Capa de Datos (Base de Datos / Servidor)|
+      :<b>[BD: SELECT]</b> Consultar `existenciaActual <= stockMinimo` y **Kardex**;
+    endswitch
+
+  case ( 4. Corte de Caja y Arqueo )
+    |Capa de Presentación (GUI / Pantallas)|
+    :Abrir Pantalla **Corte** e ingresar conteo a ciegas (`efectivo_declarado`);
+    
+    |Capa de Negocio (Clases y Objetos)|
+    :Instanciar **Corte_De_Caja**, **Registro_Arqueo** y **Finanzas_Resumen**;
+    :Ejecutar `Turno.registrarDeclaracionEfectivo(monto)`;
+    :Ejecutar `Registro_Arqueo.CalcularEfectivoEsperado()`\ny `Finanzas_Resumen.CalcularResumen()` (Ganancia e IVA 16%);
+    
+    |Capa de Datos (Base de Datos / Servidor)|
+    :<b>[BD: SELECT]</b> Consolidar totales de **Ticket**, **Movimientos_Caja** y **Kardex_Turnos**;
+    :<b>[BD: INSERT]</b> Guardar cierre definitivo en **Corte_De_Caja** y **Registro_Arqueo**;
+
+  endswitch
+
+|Capa de Presentación (GUI / Pantallas)|
+repeat while (¿Continuar operando en el turno?) is (sí - No se ejecutó Corte/Salir)
+
+|Capa de Negocio (Clases y Objetos)|
+:Modal **CIERRE DE TURNO**: Ejecutar `Turno.consolidarCierre()`\ny `Usuario.cerrarSesion()`;
+
+|Capa de Datos (Base de Datos / Servidor)|
+:<b>[BD: UPDATE]</b> Actualizar tabla **Turnos** (`estado_turno = 'Cerrado'`, `fechaHoraFin`);
+
+|Capa de Presentación (GUI / Pantallas)|
+:Bloquear interfaz y regresar a Pantalla Login;
+stop
+@enduml
