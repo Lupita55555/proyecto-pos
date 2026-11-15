@@ -1,0 +1,77 @@
+# db/conexion.py - Acceso a SQLite para todo el proyecto
+import os
+import sqlite3
+from contextlib import contextmanager
+
+from config import CARPETA_DATOS, DB_PATH
+
+SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "schema.sql")
+
+
+def get_connection():
+    """Abre una conexión nueva (con llaves foráneas activadas)."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def inicializar_db():
+    """Crea la carpeta y las tablas si todavía no existen (seguro correrlo siempre)."""
+    os.makedirs(CARPETA_DATOS, exist_ok=True)
+    with open(SCHEMA_PATH, encoding="utf-8") as f:
+        script = f.read()
+    conn = get_connection()
+    try:
+        conn.executescript(script)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def consultar(sql, params=()):
+    """SELECT: devuelve una lista de diccionarios (una por fila)."""
+    conn = get_connection()
+    try:
+        return [dict(fila) for fila in conn.execute(sql, params).fetchall()]
+    finally:
+        conn.close()
+
+
+def consultar_uno(sql, params=()):
+    """SELECT: devuelve solo la primera fila (o None si no hay)."""
+    filas = consultar(sql, params)
+    return filas[0] if filas else None
+
+
+def ejecutar(sql, params=()):
+    """INSERT / UPDATE / DELETE: devuelve el id generado (si aplica)."""
+    conn = get_connection()
+    try:
+        cur = conn.execute(sql, params)
+        conn.commit()
+        return cur.lastrowid
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@contextmanager
+def transaccion():
+    """Para operaciones de varios pasos que deben guardarse completas o ninguna
+    (por ejemplo, cobrar un ticket). Uso:
+        with transaccion() as conn:
+            conn.execute(...)
+            conn.execute(...)
+    """
+    conn = get_connection()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
