@@ -3,7 +3,6 @@ import tkinter as tk
 from tkinter import messagebox
 
 from controladores import auth
-from controladores.dinero import formato
 from controladores.sesion import sesion
 
 BG_MAIN = "#f0f4f8"
@@ -117,10 +116,8 @@ class VentanaPrincipal:
             from vistas.productos import VistaProductos
             return VistaProductos(self.contenido)
         if clave == "ventas":
-            turno = sesion.turno
-            detalle = (f"Turno #{turno['id_turno']} – {sesion.caja['nombre']} – "
-                       f"fondo de caja {formato(turno['fondo_caja'])}")
-            return VistaProvisional(self.contenido, titulo, detalle)
+            from vistas.ventas import VistaVentas
+            return VistaVentas(self.contenido)
         return VistaProvisional(self.contenido, titulo)
 
     def salir(self):
