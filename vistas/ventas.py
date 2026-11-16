@@ -2,11 +2,13 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from controladores import efectivo as c_efectivo
 from controladores import venta as c_venta
 from controladores.dinero import formato
 from controladores.sesion import sesion
 from vistas import dialogos_venta as dlg
 from vistas.cobro import VentanaCobro
+from vistas.dialogo_efectivo import pedir_movimiento
 
 BG_MAIN = "#f0f4f8"
 BG_ACTIONS = "#eef4fb"
@@ -76,7 +78,9 @@ class VistaVentas(tk.Frame):
         acciones.pack(fill="x", padx=8)
         for texto, color, cmd in (("CTRL+P Art. Común", BTN_GRAY, self._articulo_comun),
                                   ("F10 Buscar", ACCENT_BTN, self._buscar),
-                                  ("F11 Mayoreo", "#e67e22", self._mayoreo)):
+                                  ("F11 Mayoreo", "#e67e22", self._mayoreo),
+                                  ("F7 Entradas", FG_GREEN, self._entrada_efectivo),
+                                  ("F8 Salidas", FG_RED, self._salida_efectivo)):
             tk.Button(acciones, text=texto, bg=color, fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                       padx=7, pady=3, cursor="hand2", command=cmd).pack(side="left", padx=2)
         self.msg_lbl = tk.Label(acciones, text="", bg=BG_ACTIONS, font=FONT_BOLD, fg=FG_GREEN)
@@ -163,6 +167,8 @@ class VistaVentas(tk.Frame):
         def enlazar(secuencia, funcion):
             fid = self._top.bind(secuencia, lambda e: (funcion(), "break")[1], add="+")
             self._bindings.append((secuencia, fid))
+        enlazar("<F7>", self._entrada_efectivo)
+        enlazar("<F8>", self._salida_efectivo)
         enlazar("<F10>", self._buscar)
         enlazar("<F11>", self._mayoreo)
         enlazar("<F12>", self._cobrar)
@@ -413,6 +419,28 @@ class VistaVentas(tk.Frame):
         self._mensaje(f"Venta guardada. Folio {resultado['folio']}")
         if resultado.get("imprimir"):
             dlg.ver_ticket(self._top, resultado["folio"])
+        self.entry.focus_set()
+
+    def _entrada_efectivo(self):
+        self._movimiento_efectivo(c_efectivo.ENTRADA)
+
+    def _salida_efectivo(self):
+        self._movimiento_efectivo(c_efectivo.SALIDA)
+
+    def _movimiento_efectivo(self, tipo):
+        """F7 / F8: dinero que entra o sale de la caja sin ser una venta."""
+        datos = pedir_movimiento(self._top, tipo)
+        if datos is None:
+            self.entry.focus_set()
+            return
+        try:
+            c_efectivo.registrar(tipo, datos["monto"], datos["concepto"], sesion.usuario, sesion.turno)
+        except c_efectivo.ErrorEfectivo as e:
+            self._mensaje(str(e), error=True)
+            self.entry.focus_set()
+            return
+        nombre = "Entrada" if tipo == c_efectivo.ENTRADA else "Salida"
+        self._mensaje(f"{nombre} de efectivo registrada: {formato(datos['monto'])}")
         self.entry.focus_set()
 
     def _reimprimir(self):

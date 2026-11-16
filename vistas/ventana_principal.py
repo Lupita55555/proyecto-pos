@@ -3,6 +3,8 @@ import tkinter as tk
 from tkinter import messagebox
 
 from controladores import auth
+from controladores import turnos as c_turnos
+from controladores.dinero import formato
 from controladores.sesion import sesion
 
 BG_MAIN = "#f0f4f8"
@@ -45,6 +47,7 @@ class VentanaPrincipal:
         self.botones = {}
         self.clave_actual = None
         self.vista = None
+        self.volver_al_login = False     # True cuando se cerró el turno (main.py muestra el login)
 
         root.title("CopyTec® Punto de Venta")
         root.geometry("1100x680")
@@ -61,6 +64,35 @@ class VentanaPrincipal:
                 root.bind(atajo, lambda e, c=clave: self.mostrar(c))
 
         self.mostrar("ventas")
+        root.after(400, self._avisar_turnos_ajenos)   # con la ventana ya visible
+
+    def desmontar(self):
+        """Quita esta ventana del root para poder mostrar el login otra vez (tras cerrar turno)."""
+        if self.vista is not None:
+            self.vista.destroy()             # quita también los atajos F10/F11/F12 de Ventas
+            self.vista = None
+        for _clave, _texto, atajo, _admin in MODULOS:
+            if atajo:
+                self.root.unbind(atajo)
+        for w in self.root.winfo_children():
+            w.destroy()
+
+    def _avisar_turnos_ajenos(self):
+        """Al entrar: avisa si otro usuario dejó un turno abierto en la caja (no bloquea)."""
+        try:
+            ajenos = c_turnos.turnos_ajenos_abiertos(sesion.usuario, sesion.caja)
+        except Exception:
+            return
+        if not ajenos:
+            return
+        nombres = "\n".join(f"  • {t['nombre_real']} (desde {t['fecha_inicio']})" for t in ajenos)
+        if sesion.es_admin:
+            consejo = "Puedes cerrarlos con el botón «Turnos abiertos» de la barra superior."
+        else:
+            consejo = "Avisa al administrador para que los cierre."
+        messagebox.showwarning("Turnos abiertos de otros usuarios",
+                               f"Hay turnos que quedaron abiertos en esta caja:\n\n{nombres}\n\n{consejo}",
+                               parent=self.root)
 
     def _construir_barra(self):
         top = tk.Frame(self.root, bg=BG_HEADER, height=48)
@@ -88,6 +120,13 @@ class VentanaPrincipal:
         tk.Label(texto, text="Le atiende:", bg=BG_HEADER, fg="#aad4ff", font=FONT_SMALL).pack(anchor="e")
         tk.Label(texto, text=sesion.usuario["nombre_real"], bg=BG_HEADER, fg=FG_WHITE,
                  font=FONT_BOLD).pack(anchor="e")
+        if sesion.es_admin:
+            tk.Button(interior, text="Turnos abiertos", bg="#6a5fc1", fg=FG_WHITE, font=FONT_SMALL,
+                      relief="flat", padx=6, cursor="hand2",
+                      command=self.turnos_abiertos).pack(side="left", padx=(0, 6))
+        tk.Button(interior, text="🔒 Cerrar turno", bg="#4a3f9f", fg=FG_WHITE, font=FONT_SMALL,
+                  relief="flat", padx=6, cursor="hand2",
+                  command=self.cerrar_turno).pack(side="left", padx=(0, 6))
         tk.Button(interior, text="Salir", bg="#c62828", fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                   padx=6, cursor="hand2", command=self.salir).pack(side="left")
 
@@ -118,11 +157,82 @@ class VentanaPrincipal:
         if clave == "ventas":
             from vistas.ventas import VistaVentas
             return VistaVentas(self.contenido)
+        if clave == "corte":
+            from vistas.corte import VistaCorte
+            return VistaCorte(self.contenido)
         return VistaProvisional(self.contenido, titulo)
 
+    # ── Cierre de turno ───────────────────────────────────────────────────────
+    def cerrar_turno(self):
+        """Cierra el turno del usuario actual (arqueo a ciegas) y termina la sesión."""
+        from vistas.cierre_turno import DialogoCierre
+
+        con_productos = [c for c in sesion.carritos if not c.vacio]
+        if con_productos:
+            nombres = ", ".join(c.nombre for c in con_productos)
+            if not messagebox.askyesno(
+                    "Tickets sin cobrar",
+                    f"Hay tickets con productos sin cobrar ({nombres}).\n"
+                    "Si cierras el turno se perderán.\n\n¿Continuar con el cierre?",
+                    parent=self.root):
+                return
+
+        declarado = DialogoCierre.pedir(self.root, sesion.turno, sesion.usuario["nombre_real"])
+        if declarado is None:
+            return
+        try:
+            resultado = c_turnos.cerrar_turno(sesion.turno["id_turno"], declarado, sesion.usuario)
+        except c_turnos.ErrorTurno as e:
+            messagebox.showerror("No se pudo cerrar el turno", str(e), parent=self.root)
+            return
+
+        if sesion.es_admin:                  # el cajero NO ve la diferencia (arqueo a ciegas)
+            messagebox.showinfo("Turno cerrado", self._texto_resultado(resultado), parent=self.root)
+        else:
+            messagebox.showinfo("Turno cerrado", "Tu turno se cerró correctamente.", parent=self.root)
+        auth.cerrar_sesion()
+        self.volver_al_login = True
+        self.root.quit()         # sale del mainloop; main.py vuelve a mostrar el login
+
+    def turnos_abiertos(self):
+        """Solo ADMIN: ver y cerrar los turnos que otros usuarios dejaron abiertos."""
+        from vistas.cierre_turno import DialogoCierre, DialogoTurnosAbiertos
+        if not sesion.es_admin:
+            messagebox.showwarning("Acceso restringido",
+                                   "Solo el administrador puede cerrar turnos de otros.",
+                                   parent=self.root)
+            return
+
+        def cerrar_ajeno(turno):
+            declarado = DialogoCierre.pedir(self.root, turno, turno["nombre_real"], ajeno=True)
+            if declarado is None:
+                return False
+            try:
+                resultado = c_turnos.cerrar_turno(turno["id_turno"], declarado, sesion.usuario)
+            except c_turnos.ErrorTurno as e:
+                messagebox.showerror("No se pudo cerrar el turno", str(e), parent=self.root)
+                return False
+            messagebox.showinfo(f"Turno de {turno['nombre_real']} cerrado",
+                                self._texto_resultado(resultado), parent=self.root)
+            return True
+
+        DialogoTurnosAbiertos(self.root, sesion.usuario, sesion.caja, cerrar_ajeno)
+
+    @staticmethod
+    def _texto_resultado(r):
+        if r["diferencia"] == 0:
+            estado = "Caja cuadrada."
+        elif r["diferencia"] < 0:
+            estado = f"FALTANTE de {formato(-r['diferencia'])}."
+        else:
+            estado = f"SOBRANTE de {formato(r['diferencia'])}."
+        return (f"Declarado: {formato(r['declarado'])}\n"
+                f"Esperado:  {formato(r['esperado'])}\n\n{estado}")
+
     def salir(self):
-        if messagebox.askyesno("Salir", "¿Salir del programa?\n"
-                                        "Tu turno seguirá abierto hasta que hagas el corte.",
+        if messagebox.askyesno("Salir", "¿Salir y volver al inicio de sesión?\n"
+                                        "Tu turno seguirá abierto hasta que hagas el cierre de turno.",
                                parent=self.root):
             auth.cerrar_sesion()
-            self.root.destroy()
+            self.volver_al_login = True
+            self.root.quit()         # main.py muestra el login; ahí el botón Salir cierra el programa

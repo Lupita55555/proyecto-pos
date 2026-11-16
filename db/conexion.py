@@ -16,6 +16,16 @@ def get_connection():
     return conn
 
 
+def _migrar(conn):
+    """Cambios al esquema para bases de datos ya creadas (seguro correrlo siempre)."""
+    # Turnos.cerrado_por: quién cerró el turno. Si es distinto de id_usuario,
+    # fue un cierre administrativo (un ADMIN cerró el turno de otro usuario).
+    columnas = [fila["name"] for fila in conn.execute("PRAGMA table_info(Turnos)")]
+    if "cerrado_por" not in columnas:
+        conn.execute("ALTER TABLE Turnos ADD COLUMN cerrado_por INTEGER "
+                     "REFERENCES Usuarios(id_usuario)")
+
+
 def inicializar_db():
     """Crea la carpeta y las tablas si todavía no existen (seguro correrlo siempre)."""
     os.makedirs(CARPETA_DATOS, exist_ok=True)
@@ -24,6 +34,7 @@ def inicializar_db():
     conn = get_connection()
     try:
         conn.executescript(script)
+        _migrar(conn)
         conn.commit()
     finally:
         conn.close()

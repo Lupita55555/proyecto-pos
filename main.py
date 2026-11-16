@@ -12,16 +12,23 @@ def main():
     root = tk.Tk()
     root.withdraw()                      # oculta la ventana principal mientras se hace login
 
-    login = VentanaLogin(root)
-    root.wait_window(login)              # espera a que se cierre el login
+    while True:
+        login = VentanaLogin(root)
+        root.wait_window(login)          # espera a que se cierre el login
 
-    if not sesion.activa:                # pulsó Salir o cerró la ventana
-        root.destroy()
-        return
+        if not sesion.activa:            # pulsó Salir o cerró la ventana
+            root.destroy()
+            return
 
-    VentanaPrincipal(root)
-    root.deiconify()
-    root.mainloop()
+        app = VentanaPrincipal(root)
+        root.deiconify()
+        root.mainloop()                  # termina con root.quit() (cierre de turno) o root.destroy() (Salir)
+
+        if not app.volver_al_login:      # el usuario eligió Salir: la ventana ya se destruyó
+            return
+
+        app.desmontar()                  # turno cerrado: limpia la ventana y vuelve al login
+        root.withdraw()
 
 
 if __name__ == "__main__":
