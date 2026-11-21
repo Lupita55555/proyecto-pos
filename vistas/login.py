@@ -36,6 +36,8 @@ class VentanaLogin(tk.Toplevel):
         self.grab_set()            # modal: nada más recibe clics
         self.focus_force()
         self.pass_entry.focus_set()
+        if not self.usuario_cb["values"]:          # instalación nueva: todavía no hay ningún usuario
+            self.after(200, self._primer_inicio)
 
     # ── Interfaz ──────────────────────────────────────────────────────────
     def _construir(self):
@@ -93,9 +95,7 @@ class VentanaLogin(tk.Toplevel):
     # ── Acciones ──────────────────────────────────────────────────────────
     def _acceder(self):
         if not self.usuario_var.get():
-            messagebox.showwarning("Sin usuarios",
-                                   "No hay usuarios registrados.\nCorre crear_usuarios.py primero.",
-                                   parent=self)
+            self._primer_inicio()
             return
         try:
             usuario = auth.verificar_credenciales(self.usuario_var.get(), self.pass_entry.get())
@@ -124,10 +124,24 @@ class VentanaLogin(tk.Toplevel):
         self.pass_entry.delete(0, "end")
         self.pass_entry.focus_set()
 
+    def _primer_inicio(self):
+        """Primera vez en esta computadora: crea la cuenta del administrador."""
+        from vistas.primer_inicio import crear_primer_admin
+        login = crear_primer_admin(self)
+        self.grab_set()                         # el login vuelve a ser la ventana activa
+        if login is None:
+            return
+        logins = [u["user_login"] for u in usuarios.listar_activos()]
+        self.usuario_cb["values"] = logins
+        self.usuario_var.set(login)
+        self.pass_entry.focus_set()
+
     def _olvide_contrasena(self):
         messagebox.showinfo(
             "Recuperar acceso",
-            "Pídele al administrador de la tienda que restablezca tu contraseña.",
+            "Pídele al administrador de la tienda que restablezca tu contraseña "
+            "(módulo Usuarios).\n\nSi eres el administrador y la olvidaste, contacta a quien "
+            "instaló el sistema.",
             parent=self)
 
     def _salir(self):

@@ -26,6 +26,8 @@ MODULOS = [
     ("compras", "Compras", None, True),
     ("corte", "Corte", None, False),
     ("historial", "Historial de ventas", None, False),
+    ("usuarios", "Usuarios", None, True),
+    ("respaldos", "Respaldos", None, True),
 ]
 
 
@@ -64,6 +66,8 @@ class VentanaPrincipal:
                 root.bind(atajo, lambda e, c=clave: self.mostrar(c))
 
         self.mostrar("ventas")
+        from controladores import respaldo
+        root.after(3000, respaldo.respaldo_si_toca)   # red de seguridad: respalda si la última copia tiene más de 24 h
         root.after(400, self._avisar_turnos_ajenos)   # con la ventana ya visible
 
     def desmontar(self):
@@ -124,6 +128,9 @@ class VentanaPrincipal:
             tk.Button(interior, text="Turnos abiertos", bg="#6a5fc1", fg=FG_WHITE, font=FONT_SMALL,
                       relief="flat", padx=6, cursor="hand2",
                       command=self.turnos_abiertos).pack(side="left", padx=(0, 6))
+        tk.Button(interior, text="🔑 Mi contraseña", bg="#546e7a", fg=FG_WHITE, font=FONT_SMALL,
+                  relief="flat", padx=6, cursor="hand2",
+                  command=self.cambiar_mi_contrasena).pack(side="left", padx=(0, 6))
         tk.Button(interior, text="🔒 Cerrar turno", bg="#4a3f9f", fg=FG_WHITE, font=FONT_SMALL,
                   relief="flat", padx=6, cursor="hand2",
                   command=self.cerrar_turno).pack(side="left", padx=(0, 6))
@@ -160,7 +167,23 @@ class VentanaPrincipal:
         if clave == "corte":
             from vistas.corte import VistaCorte
             return VistaCorte(self.contenido)
+        if clave == "inventario":
+            from vistas.inventario import VistaInventario
+            return VistaInventario(self.contenido)
+        if clave == "historial":
+            from vistas.historial import VistaHistorial
+            return VistaHistorial(self.contenido)
+        if clave == "usuarios":
+            from vistas.usuarios import VistaUsuarios
+            return VistaUsuarios(self.contenido)
+        if clave == "respaldos":
+            from vistas.respaldos import VistaRespaldos
+            return VistaRespaldos(self.contenido, self)
         return VistaProvisional(self.contenido, titulo)
+    
+    def cambiar_mi_contrasena(self):
+        from vistas.dialogos_usuarios import cambiar_mi_password
+        cambiar_mi_password(self.root)
 
     # ── Cierre de turno ───────────────────────────────────────────────────────
     def cerrar_turno(self):
@@ -190,6 +213,10 @@ class VentanaPrincipal:
             messagebox.showinfo("Turno cerrado", self._texto_resultado(resultado), parent=self.root)
         else:
             messagebox.showinfo("Turno cerrado", "Tu turno se cerró correctamente.", parent=self.root)
+        from controladores import respaldo
+        aviso = respaldo.respaldo_automatico("cierre_turno", forzar=True)
+        if aviso:
+            messagebox.showwarning("Respaldo", aviso, parent=self.root)
         auth.cerrar_sesion()
         self.volver_al_login = True
         self.root.quit()         # sale del mainloop; main.py vuelve a mostrar el login
@@ -233,6 +260,10 @@ class VentanaPrincipal:
         if messagebox.askyesno("Salir", "¿Salir y volver al inicio de sesión?\n"
                                         "Tu turno seguirá abierto hasta que hagas el cierre de turno.",
                                parent=self.root):
+            from controladores import respaldo
+            aviso = respaldo.respaldo_automatico("salida")
+            if aviso:
+                messagebox.showwarning("Respaldo", aviso, parent=self.root)
             auth.cerrar_sesion()
             self.volver_al_login = True
             self.root.quit()         # main.py muestra el login; ahí el botón Salir cierra el programa

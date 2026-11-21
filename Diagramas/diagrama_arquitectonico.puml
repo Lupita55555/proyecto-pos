@@ -37,6 +37,9 @@ repeat :Desplegar **Pantalla Principal de Venta (F1)**\n(Pestañas Ticket 1 / Ti
   case ( 1. Operación de Venta [F1] )
     repeat
       :Escanear o escribir `codigoBarras`;
+
+      |Capa de Negocio (Clases y Objetos)|
+      :VentaController.buscarProducto(codigoBarras);
       
       |Capa de Datos (Base de Datos / Servidor)|
       :<b>[BD: SELECT]</b> Consultar **Producto** (`precioVenta`, `existencia`, `gravaIVA`);

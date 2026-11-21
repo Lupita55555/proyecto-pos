@@ -24,12 +24,17 @@ def _fecha(texto):
         return texto
 
 
-def texto_ticket(folio, ancho=32):
+def texto_ticket(folio, ancho=32, copia=False):
     t = m_ventas.obtener_ticket(folio)
     if t is None:
         raise ValueError(f"No existe el ticket {folio}.")
     linea = "-" * ancho
-    out = [NOMBRE_NEGOCIO.center(ancho), "Punto de venta".center(ancho), linea,
+    out = [NOMBRE_NEGOCIO.center(ancho), "Punto de venta".center(ancho)]
+    if copia:
+        out.append("*** COPIA ***".center(ancho))
+    if t["estado"] == "CANCELADO":
+        out.append("*** VENTA CANCELADA ***".center(ancho))
+    out += [linea,
            f"Folio: {t['folio']}", f"Fecha: {_fecha(t['fecha_hora'])}", f"Atendió: {t['cajero']}", linea]
     for d in m_ventas.obtener_detalle(folio):
         out.extend(textwrap.wrap(d["descripcion"], ancho) or [""])
