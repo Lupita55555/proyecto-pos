@@ -25,6 +25,28 @@ def _migrar(conn):
         conn.execute("ALTER TABLE Turnos ADD COLUMN cerrado_por INTEGER "
                      "REFERENCES Usuarios(id_usuario)")
 
+    # Ventas pendientes (F6). Tablas propias para no gastar folios de Ticket ni mezclarse con
+    # el Historial, el Corte o los reportes. Un pendiente se borra al retomarlo o descartarlo.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS Ticket_Pendiente ("
+        " id_pendiente INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " fecha_hora   TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
+        " id_usuario   INTEGER NOT NULL REFERENCES Usuarios(id_usuario),"
+        " id_turno     INTEGER NOT NULL REFERENCES Turnos(id_turno),"
+        " nombre_ticket TEXT,"
+        " referencia   TEXT,"
+        " notas        TEXT)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS Detalle_Pendiente ("
+        " id_detalle_pend INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " id_pendiente   INTEGER NOT NULL REFERENCES Ticket_Pendiente(id_pendiente),"
+        " id_producto    INTEGER REFERENCES Productos(id_producto),"
+        " descripcion    TEXT NOT NULL,"
+        " cantidad       REAL NOT NULL,"
+        " precio_unitario REAL NOT NULL,"
+        " importe        REAL NOT NULL,"
+        " mayoreo        INTEGER NOT NULL DEFAULT 0)")
+
 
 def inicializar_db():
     """Crea la carpeta y las tablas si todavía no existen (seguro correrlo siempre)."""

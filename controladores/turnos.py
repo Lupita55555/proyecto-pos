@@ -1,5 +1,6 @@
 # controladores/turnos.py - Reglas de negocio del cierre de turno
 from db.conexion import transaccion
+from modelos import pendientes as m_pend
 from modelos import turnos as m_turnos
 
 
@@ -56,8 +57,11 @@ def cerrar_turno(id_turno, declarado, usuario):
         if not m_turnos.marcar_cerrado(conn, id_turno, declarado, desglose["esperado"],
                                        diferencia, usuario["id_usuario"]):
             raise ErrorTurno("Este turno ya estaba cerrado.")
+        # las ventas pausadas (F6) de un turno cerrado no se pueden retomar: se descartan
+        descartados = m_pend.eliminar_de_turno(conn, id_turno)
 
     resultado = dict(desglose)
     resultado.update(declarado=declarado, diferencia=diferencia,
-                     administrativo=turno["id_usuario"] != usuario["id_usuario"])
+                     administrativo=turno["id_usuario"] != usuario["id_usuario"],
+                     pendientes_descartados=descartados)
     return resultado

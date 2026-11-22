@@ -2,6 +2,8 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from controladores import pendientes as c_pend
+
 BG_MAIN = "#f0f0f0"
 BG_HEADER = "#4a3f9f"   # morado
 BG_ROW = "#dce8f5"
@@ -34,6 +36,7 @@ class DialogoCierre(tk.Toplevel):
     def __init__(self, parent, turno, nombre_cajero, ajeno=False):
         super().__init__(parent)
         self.resultado = None
+        self._turno = turno
         self.title("Cierre de turno")
         self.configure(bg=BG_MAIN)
         self.resizable(False, False)
@@ -93,9 +96,18 @@ class DialogoCierre(tk.Toplevel):
         if monto < 0:
             self.error_lbl.config(text="El monto no puede ser negativo.")
             return
+        try:
+            pendientes = c_pend.contar_de_turno(self._turno["id_turno"])
+        except Exception:
+            pendientes = 0
+        aviso = ""
+        if pendientes:
+            aviso = (f"\n\nHay {pendientes} venta(s) pendiente(s) (F6) de este turno. "
+                     "Se descartarán al cerrarlo.")
         if not messagebox.askyesno(
                 "Confirmar cierre",
-                "Una vez cerrado el turno ya no se puede cambiar el conteo.\n\n¿Cerrar el turno?",
+                "Una vez cerrado el turno ya no se puede cambiar el conteo." + aviso +
+                "\n\n¿Cerrar el turno?",
                 parent=self):
             return
         self.resultado = monto

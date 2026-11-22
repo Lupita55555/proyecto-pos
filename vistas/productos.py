@@ -8,6 +8,7 @@ from controladores.dinero import formato
 from controladores.sesion import sesion
 from modelos import productos as m_prod, catalogos as m_cat
 from vistas.catalogo_dialogo import DialogoCatalogo
+from vistas.dialogo_importar import importar_excel, descargar_plantilla
 
 # ── Paleta ────────────────────────────────────────────────────────────────────
 BG_MAIN = "#f5f5f5"
@@ -84,6 +85,8 @@ class VistaProductos(tk.Frame):
             ("🗑 Eliminar", BTN_RED, self._eliminar),
             ("🏢 Departamentos", BTN_BLUE, lambda: self._abrir_catalogo("departamentos", "Departamentos")),
             ("🚚 Proveedores", BTN_BLUE, lambda: self._abrir_catalogo("proveedores", "Proveedores")),
+            ("📥 Importar Excel", BTN_GREEN, self._importar_excel),
+            ("📄 Plantilla", BTN_BLUE, lambda: descargar_plantilla(self.winfo_toplevel())),
         ]
         for texto, color, cmd in botones:
             tk.Button(barra, text=texto, bg=color, fg=FG_WHITE, font=FONT_SMALL, relief="flat",
@@ -260,6 +263,11 @@ class VistaProductos(tk.Frame):
                 combo.current(i)
                 return
         combo.current(0)
+
+    def _importar_excel(self):
+        if importar_excel(self.winfo_toplevel(), sesion.usuario["id_usuario"]):
+            self._cargar_catalogos()          # pueden haberse creado departamentos y proveedores
+            self._refrescar_lista()
 
     def _abrir_catalogo(self, tipo, titulo):
         dlg = DialogoCatalogo(self.winfo_toplevel(), tipo, titulo)

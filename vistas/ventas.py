@@ -3,12 +3,14 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from controladores import efectivo as c_efectivo
+from controladores import pendientes as c_pend
 from controladores import venta as c_venta
 from controladores.dinero import formato
 from controladores.sesion import sesion
 from vistas import dialogos_venta as dlg
 from vistas.cobro import VentanaCobro
 from vistas.dialogo_efectivo import pedir_movimiento
+from vistas.dialogo_pendientes import elegir_pendiente, pedir_referencia
 
 BG_MAIN = "#f0f4f8"
 BG_ACTIONS = "#eef4fb"
@@ -47,6 +49,7 @@ class VistaVentas(tk.Frame):
         self._enlazar_teclas()
         self._cambiar_ticket(sesion.ticket_activo)
         self._mostrar_ultima_venta()
+        self._actualizar_pendientes()
         self.entry.focus_set()
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -83,6 +86,10 @@ class VistaVentas(tk.Frame):
                                   ("F8 Salidas", FG_RED, self._salida_efectivo)):
             tk.Button(acciones, text=texto, bg=color, fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                       padx=7, pady=3, cursor="hand2", command=cmd).pack(side="left", padx=2)
+        self.btn_pend = tk.Button(acciones, text="Pendientes (0)", bg="#8e24aa", fg=FG_WHITE,
+                                  font=FONT_SMALL, relief="flat", padx=7, pady=3, cursor="hand2",
+                                  command=self._ver_pendientes)
+        self.btn_pend.pack(side="left", padx=2)
         self.msg_lbl = tk.Label(acciones, text="", bg=BG_ACTIONS, font=FONT_BOLD, fg=FG_GREEN)
         self.msg_lbl.pack(side="left", padx=14)
 
@@ -133,6 +140,10 @@ class VistaVentas(tk.Frame):
                  fg=FG_DARK).pack(side="left")
         botones = tk.Frame(izq, bg=BG_FOOTER)
         botones.pack(anchor="w", pady=(4, 0))
+        tk.Button(botones, text="F5 Cambiar", bg=ACCENT_BTN, fg=FG_WHITE, font=FONT_SMALL, relief="flat",
+                  padx=8, pady=3, cursor="hand2", command=self._tecla_cambiar).pack(side="left", padx=2)
+        tk.Button(botones, text="F6 Pendiente", bg="#8e24aa", fg=FG_WHITE, font=FONT_SMALL, relief="flat",
+                  padx=8, pady=3, cursor="hand2", command=self._pausar).pack(side="left", padx=2)
         tk.Button(botones, text="Eliminar", bg="#e53935", fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                   padx=8, pady=3, cursor="hand2", command=self._eliminar).pack(side="left", padx=2)
         tk.Label(botones, text="  Doble clic = cambiar cantidad    + / − = sumar o restar 1",
@@ -167,6 +178,8 @@ class VistaVentas(tk.Frame):
         def enlazar(secuencia, funcion):
             fid = self._top.bind(secuencia, lambda e: (funcion(), "break")[1], add="+")
             self._bindings.append((secuencia, fid))
+        enlazar("<F5>", self._tecla_cambiar)
+        enlazar("<F6>", self._pausar)
         enlazar("<F7>", self._entrada_efectivo)
         enlazar("<F8>", self._salida_efectivo)
         enlazar("<F10>", self._buscar)
@@ -240,7 +253,8 @@ class VistaVentas(tk.Frame):
             if not messagebox.askyesno(
                     f"Cerrar {carrito.nombre}",
                     f"{carrito.nombre} tiene {_fmt_cant(carrito.cantidad_total)} producto(s) "
-                    f"por {formato(carrito.total)}.\n\n¿Cerrarlo sin cobrar? Se perderá su contenido.",
+                    f"por {formato(carrito.total)}.\n\n¿Cerrarlo sin cobrar? Se perderá su contenido.\n"
+                    f"(Si quieres conservarlo, cancela y usa F6 Pendiente.)",
                     parent=self):
                 return
         try:
@@ -419,6 +433,87 @@ class VistaVentas(tk.Frame):
         self._mensaje(f"Venta guardada. Folio {resultado['folio']}")
         if resultado.get("imprimir"):
             dlg.ver_ticket(self._top, resultado["folio"])
+        self.entry.focus_set()
+
+    def _tecla_cambiar(self):
+        """F5 Cambiar: cambia la cantidad del renglón seleccionado (o del último si no hay ninguno)."""
+        if not self.tree.selection() and self.carrito.lineas:
+            ultimo = str(len(self.carrito.lineas) - 1)
+            self.tree.selection_set(ultimo)
+            self.tree.see(ultimo)
+        self._cambiar_cantidad()
+
+    # ── Ventas pendientes (F6) ────────────────────────────────────────────────
+    def _actualizar_pendientes(self):
+        try:
+            n = c_pend.contar()
+        except Exception:
+            return
+        self.btn_pend.config(text=f"Pendientes ({n})")
+
+    def _pausar(self):
+        """F6: deja el ticket actual pendiente (se guarda) y libera la pestaña."""
+        if self.carrito.vacio:
+            self._mensaje("No hay productos para dejar pendientes.", error=True)
+            return
+        resumen = (f"{self.carrito.nombre}: {_fmt_cant(self.carrito.cantidad_total)} producto(s) "
+                   f"por {formato(self.carrito.total)}.")
+        referencia = pedir_referencia(self._top, resumen)
+        if referencia is None:                          # canceló
+            self.entry.focus_set()
+            return
+        try:
+            c_pend.pausar(self.carrito, sesion.usuario["id_usuario"], sesion.turno["id_turno"],
+                          referencia)
+        except c_venta.ErrorVenta as e:
+            self._mensaje(str(e), error=True)
+            return
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo dejar la venta pendiente:\n{e}", parent=self)
+            return
+        indice = sesion.ticket_activo                   # se libera igual que al cobrar
+        if indice == 0:
+            self.carrito.vaciar()
+            self._refrescar_tabla()
+        else:
+            c_venta.cerrar_ticket(sesion.carritos, indice)
+            self._cambiar_ticket(indice - 1)
+        self._actualizar_pendientes()
+        self._mensaje("Venta dejada pendiente.")
+        self.entry.focus_set()
+
+    def _ver_pendientes(self):
+        """Lista las ventas pendientes y retoma la elegida en un ticket vacío (o uno nuevo)."""
+        id_pendiente = elegir_pendiente(self._top)
+        self._actualizar_pendientes()                   # pudo descartar alguna
+        if id_pendiente is None:
+            self.entry.focus_set()
+            return
+        abrio_nuevo = False
+        if not self.carrito.vacio:                      # el ticket actual está en uso: abrir otro
+            try:
+                c_venta.nuevo_ticket(sesion.carritos)
+            except c_venta.ErrorVenta as e:
+                self._mensaje(str(e) + " Cierra o cobra uno para retomar la venta.", error=True)
+                return
+            abrio_nuevo = True
+            self._cambiar_ticket(len(sesion.carritos) - 1)
+        try:
+            resultado = c_pend.retomar(id_pendiente, self.carrito)
+        except c_venta.ErrorVenta as e:
+            if abrio_nuevo:                             # deshacer la pestaña que se abrió
+                c_venta.cerrar_ticket(sesion.carritos, len(sesion.carritos) - 1)
+                self._cambiar_ticket(len(sesion.carritos) - 1)
+            messagebox.showwarning("No se pudo retomar", str(e), parent=self)
+            self._actualizar_pendientes()
+            return
+        self._refrescar_tabla()
+        self._actualizar_pendientes()
+        self._mensaje(f"Venta retomada: {_fmt_cant(self.carrito.cantidad_total)} producto(s).")
+        if resultado["avisos"]:
+            messagebox.showwarning("Revisa la venta retomada",
+                                   "Algo cambió desde que se dejó pendiente:\n\n• " +
+                                   "\n• ".join(resultado["avisos"]), parent=self)
         self.entry.focus_set()
 
     def _entrada_efectivo(self):
