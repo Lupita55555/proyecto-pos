@@ -1,0 +1,52 @@
+@startuml 06_Arq_Proceso_Corte_Caja
+title Arquitectura de Proceso: Arqueo de Caja y Cierre de Turno
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Usuario abre pantalla "Corte" (`Corte de Cajero` / `Corte del Día`);
+:Ingresar conteo físico a ciegas (`efectivo_declarado`);
+
+|Capa de Negocio (Clases y Objetos)|
+:Instanciar **Corte_De_Caja**, **Registro_Arqueo**, **Finanzas_Resumen** y **Kardex_Turnos**;
+:Ejecutar `Turno.registrarDeclaracionEfectivo(monto)`;
+
+partition "Procesamiento y Análisis Financiero" {
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: SELECT]</b> Consultar ventas en **Ticket** y flujos en **Movimientos_Caja**;
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Movimientos_Caja.CalcularEfectivo()` y `Registro_Arqueo.CalcularEfectivoEsperado()`;
+  :Ejecutar `Finanzas_Resumen.CalcularResumen()` (Ganancia Real e IVA 16%);
+}
+
+partition "Auditoría de Caja" {
+  :Calcular `diferencia = efectivoFinalDeclarado - totalVendidoSistema`;
+  if (¿Diferencia == 0?) then (Correcto)
+    :Marcar caja cuadrada;
+  else (Discrepancia)
+    :Registrar faltante o sobrante para reporte de gerencia;
+  endif
+}
+
+|Capa de Negocio (Clases y Objetos)|
+:Ejecutar `Kardex_Turnos.RegistrarKardex()`, `Turno.consolidarCierre()`\ny `Usuario.cerrarSesion()`;
+
+|Capa de Datos (Base de Datos)|
+:<b>[BD: INSERT]</b> Guardar cierre definitivo en **Corte_De_Caja**, **Registro_Arqueo** y **Kardex_Turnos**;
+:<b>[BD: UPDATE]</b> Actualizar tabla **Turnos** (`estado_turno = 'Cerrado'`, `fechaHoraFin`);
+
+|Capa de Presentación (GUI)|
+:Imprimir Reporte de Corte, bloquear interfaz y regresar a Login;
+stop
+@enduml

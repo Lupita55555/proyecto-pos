@@ -10,7 +10,7 @@ from controladores.sesion import sesion
 from vistas import dialogos_venta as dlg
 from vistas.cobro import VentanaCobro
 from vistas.dialogo_efectivo import pedir_movimiento
-from vistas.dialogo_pendientes import elegir_pendiente, pedir_referencia
+from vistas.dialogo_pendientes import elegir_pendiente, pedir_nombre_ticket, pedir_referencia
 
 BG_MAIN = "#f0f4f8"
 BG_ACTIONS = "#eef4fb"
@@ -141,12 +141,12 @@ class VistaVentas(tk.Frame):
         botones = tk.Frame(izq, bg=BG_FOOTER)
         botones.pack(anchor="w", pady=(4, 0))
         tk.Button(botones, text="F5 Cambiar", bg=ACCENT_BTN, fg=FG_WHITE, font=FONT_SMALL, relief="flat",
-                  padx=8, pady=3, cursor="hand2", command=self._tecla_cambiar).pack(side="left", padx=2)
+                  padx=8, pady=3, cursor="hand2", command=self._cambiar_nombre).pack(side="left", padx=2)
         tk.Button(botones, text="F6 Pendiente", bg="#8e24aa", fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                   padx=8, pady=3, cursor="hand2", command=self._pausar).pack(side="left", padx=2)
         tk.Button(botones, text="Eliminar", bg="#e53935", fg=FG_WHITE, font=FONT_SMALL, relief="flat",
                   padx=8, pady=3, cursor="hand2", command=self._eliminar).pack(side="left", padx=2)
-        tk.Label(botones, text="  Doble clic = cambiar cantidad    + / − = sumar o restar 1",
+        tk.Label(botones, text="  F5 = nombre del ticket    Doble clic = cambiar cantidad    + / − = sumar o restar 1",
                  bg=BG_FOOTER, fg=FG_GRAY, font=FONT_SMALL).pack(side="left")
 
         medio = tk.Frame(pie, bg=BG_FOOTER)
@@ -178,7 +178,7 @@ class VistaVentas(tk.Frame):
         def enlazar(secuencia, funcion):
             fid = self._top.bind(secuencia, lambda e: (funcion(), "break")[1], add="+")
             self._bindings.append((secuencia, fid))
-        enlazar("<F5>", self._tecla_cambiar)
+        enlazar("<F5>", self._cambiar_nombre)
         enlazar("<F6>", self._pausar)
         enlazar("<F7>", self._entrada_efectivo)
         enlazar("<F8>", self._salida_efectivo)
@@ -435,13 +435,19 @@ class VistaVentas(tk.Frame):
             dlg.ver_ticket(self._top, resultado["folio"])
         self.entry.focus_set()
 
-    def _tecla_cambiar(self):
-        """F5 Cambiar: cambia la cantidad del renglón seleccionado (o del último si no hay ninguno)."""
-        if not self.tree.selection() and self.carrito.lineas:
-            ultimo = str(len(self.carrito.lineas) - 1)
-            self.tree.selection_set(ultimo)
-            self.tree.see(ultimo)
-        self._cambiar_cantidad()
+    def _cambiar_nombre(self):
+        """F5 Cambiar: le pone nombre al ticket actual (se guarda al cobrar y el Historial lo busca)."""
+        resumen = f"Ticket actual: {self.carrito.nombre}"
+        nombre = pedir_nombre_ticket(self._top, resumen, self.carrito.nombre
+                                     if self.carrito.nombre != f"Ticket {self.carrito.numero}" else "")
+        if nombre is not None:
+            try:
+                c_venta.renombrar_ticket(self.carrito, nombre)
+            except c_venta.ErrorVenta as e:
+                self._mensaje(str(e), error=True)
+            else:
+                self._cambiar_ticket(sesion.ticket_activo)     # redibuja pestañas y título
+        self.entry.focus_set()
 
     # ── Ventas pendientes (F6) ────────────────────────────────────────────────
     def _actualizar_pendientes(self):

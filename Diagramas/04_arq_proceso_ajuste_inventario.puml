@@ -1,0 +1,61 @@
+@startuml 04_Arq_Proceso_Ajuste_Inventario
+title Arquitectura de Proceso: Ajuste de Inventario (Mermas / Salidas / Correcciones)
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Ingresar al apartado "Ajustes" dentro de Inventario (F3);
+:Ingresar o escanear `codigoBarras`;
+
+|Capa de Datos (Base de Datos)|
+:<b>[BD: SELECT]</b> Buscar registro en tabla **Productos**;
+
+if (¿El producto existe en la Base de Datos?) then (sí)
+  |Capa de Presentación (GUI)|
+  :Desplegar detalles (`nombre_producto`, `stock_actual`);
+  :Seleccionar `tipo_ajuste` (Entrada / Salida), `cantidad`, `ubicacion` y `motivo`;
+
+  |Capa de Negocio (Clases y Objetos)|
+  :Instanciar **Ajuste_Inventario**, **Detalle_Ajuste** y **MovimientoInventario**;
+
+  if (¿Ajuste requiere autorización especial?) then (sí)
+    :Ejecutar `Usuario.ValidarCredencialesPermisos()`;
+    |Capa de Datos (Base de Datos)|
+    :<b>[BD: SELECT]</b> Verificar `rol_sistema` y hash en tabla **Usuarios**;
+    |Capa de Negocio (Clases y Objetos)|
+    if (¿Permisos válidos?) then (sí)
+      :Aprobar ajuste;
+    else (no)
+      |Capa de Presentación (GUI)|
+      :Mostrar mensaje "Permiso denegado";
+      stop
+    endif
+  endif
+
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Ajuste_Inventario.RegistrarAjuste()` y `Producto.AjustarStock()`;
+
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: UPDATE]</b> Modificar `stock_actual` en tabla **Productos**;
+  :<b>[BD: INSERT]</b> Guardar bitácora en **Ajuste_Inventario** y **Detalle_Ajuste**;
+
+  |Capa de Presentación (GUI)|
+  :Mostrar mensaje de éxito "Ajuste Guardado";
+else (no)
+  |Capa de Presentación (GUI)|
+  :Mostrar alerta "Producto no encontrado";
+endif
+
+stop
+@enduml

@@ -3,6 +3,7 @@
 # Un pendiente se guarda en tablas propias (Ticket_Pendiente / Detalle_Pendiente): no gasta
 # folios, no toca existencias ni Kardex y no aparece en Historial ni en el Corte. Las
 # existencias se descuentan hasta que la venta se COBRA, como siempre.
+import re
 from controladores import venta as c_venta
 from controladores.dinero import formato
 from controladores.venta import ErrorVenta
@@ -80,6 +81,9 @@ def retomar(id_pendiente, carrito):
         carrito.vaciar()
         raise ErrorVenta("Esa venta pendiente ya no existe.")
     carrito.notas = p["notas"] or ""
+    nombre = p["nombre_ticket"] if "nombre_ticket" in p.keys() else None
+    if nombre and not re.fullmatch(r"Ticket \d+", nombre):    # conserva el nombre puesto con F5
+        carrito.nombre = nombre
     return {"cargadas": len(carrito.lineas), "avisos": avisos}
 
 

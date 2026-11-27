@@ -1,0 +1,60 @@
+@startuml 03_Arq_Proceso_Gestion_Productos
+title Arquitectura de Proceso: Gestión y Alta de Productos (F2)
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Administrador abre Catálogo de Productos (F2) -> `+ Nuevo` / `Modificar`;
+:Capturar `codigoBarras`, `descripcion` y `departamento`;
+:Seleccionar Enum **TipoVenta** (`UNIDAD_PIEZA`, `A_GRANEL`, `PAQUETE_KIT`);
+
+|Capa de Negocio (Clases y Objetos)|
+:Invocar **CatalogoProductosController** e instanciar **Producto**;
+if (¿Es `PAQUETE_KIT` o tiene oferta?) then (sí)
+  :Asociar objetos **KitComponente** y/o validar **Promocion** (`validarVigencia()`);
+endif
+
+partition "Cálculo de Precios en Tiempo Real" {
+  |Capa de Presentación (GUI)|
+  :Ingresar `precioCosto` y `porcentajeGanancia`;
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Producto.calcularPrecioVenta()`\n(`Costo * (1 + Ganancia / 100)`);
+  |Capa de Presentación (GUI)|
+  :Mostrar `precioVenta` calculado y capturar `precioMayoreo`;
+}
+
+partition "Configuración de Inventario" {
+  if (¿El producto utiliza inventario?) then (sí)
+    :Activar `utilizaInventario = true` y capturar `existenciaActual` y `stockMinimo`;
+  else (no)
+    :Desactivar control de stock (`utilizaInventario = false`);
+  endif
+}
+
+:Presionar botón "Crear Artículo" / "Guardar";
+
+|Capa de Datos (Base de Datos)|
+:<b>[BD: SELECT]</b> Verificar unicidad de `codigoBarras` en tabla **Productos**;
+
+if (¿Código de barras es único?) then (sí)
+  :<b>[BD: INSERT / UPDATE]</b> Guardar registro en tabla **Productos** (y **KitComponente**);
+  |Capa de Presentación (GUI)|
+  :Mostrar mensaje "Producto guardado con éxito" y limpiar formulario;
+else (no)
+  |Capa de Presentación (GUI)|
+  :Mostrar error "El Código de Barras ya existe en el sistema";
+endif
+
+stop
+@enduml

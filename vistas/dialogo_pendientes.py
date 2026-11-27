@@ -35,10 +35,11 @@ def _centrar(ventana, parent):
 
 # ── Referencia al pausar ──────────────────────────────────────────────────────
 class _DialogoReferencia(tk.Toplevel):
-    def __init__(self, parent, resumen):
+    def __init__(self, parent, resumen, titulo="Dejar venta pendiente", pregunta=None,
+                 boton="Dejar pendiente", inicial=""):
         super().__init__(parent)
         self.resultado = None
-        self.title("Dejar venta pendiente")
+        self.title(titulo)
         self.configure(bg=BG_MAIN)
         self.resizable(False, False)
         self.transient(parent)
@@ -46,22 +47,22 @@ class _DialogoReferencia(tk.Toplevel):
         banner = tk.Frame(self, bg=BG_HEADER, height=34)
         banner.pack(fill="x")
         banner.pack_propagate(False)
-        tk.Label(banner, text="  DEJAR VENTA PENDIENTE", bg=BG_HEADER, fg=FG_WHITE,
+        tk.Label(banner, text="  " + titulo.upper(), bg=BG_HEADER, fg=FG_WHITE,
                  font=FONT_TITLE).pack(side="left", pady=6)
 
         tk.Label(self, text=resumen, bg=BG_MAIN, fg=FG_DARK, font=FONT_LABEL,
                  justify="left").pack(anchor="w", padx=14, pady=(10, 4))
-        tk.Label(self, text="Referencia (opcional), para reconocerla después\n"
-                            "(por ejemplo el nombre del cliente):", bg=BG_MAIN, fg=FG_DARK,
+        tk.Label(self, text=pregunta or ("Referencia (opcional), para reconocerla después\n"
+                            "(por ejemplo el nombre del cliente):"), bg=BG_MAIN, fg=FG_DARK,
                  font=FONT_LABEL, justify="left").pack(anchor="w", padx=14)
-        self.var = tk.StringVar()
+        self.var = tk.StringVar(value=inicial)
         self.entry = tk.Entry(self, textvariable=self.var, width=42, font=FONT_LABEL,
                               relief="solid", bd=1)
         self.entry.pack(padx=14, pady=(4, 10), ipady=4)
 
         botones = tk.Frame(self, bg=BG_MAIN, pady=6)
         botones.pack(fill="x", padx=14)
-        tk.Button(botones, text="Dejar pendiente", bg=BTN_GREEN, fg=FG_WHITE, font=FONT_BOLD,
+        tk.Button(botones, text=boton, bg=BTN_GREEN, fg=FG_WHITE, font=FONT_BOLD,
                   relief="flat", padx=16, pady=6, cursor="hand2",
                   command=self._aceptar).pack(side="left", padx=(0, 8))
         tk.Button(botones, text="Cancelar", bg=BTN_GRAY, fg=FG_WHITE, font=FONT_LABEL,
@@ -73,6 +74,7 @@ class _DialogoReferencia(tk.Toplevel):
         _centrar(self, parent)
         self.grab_set()
         self.entry.focus_set()
+        self.entry.select_range(0, "end")
 
     def _aceptar(self):
         self.resultado = self.var.get()
@@ -82,6 +84,16 @@ class _DialogoReferencia(tk.Toplevel):
 def pedir_referencia(parent, resumen):
     """Devuelve la referencia (puede ser '') o None si se cancela."""
     d = _DialogoReferencia(parent, resumen)
+    parent.wait_window(d)
+    return d.resultado
+
+
+def pedir_nombre_ticket(parent, resumen, actual):
+    """Devuelve el nombre ('' = volver al nombre por defecto) o None si se cancela."""
+    d = _DialogoReferencia(parent, resumen, titulo="Cambiar ticket",
+                           pregunta="Nombre del ticket (por ejemplo el cliente).\n"
+                                    "Déjalo vacío para volver al nombre por defecto:",
+                           boton="Guardar", inicial=actual)
     parent.wait_window(d)
     return d.resultado
 

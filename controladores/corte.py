@@ -1,6 +1,7 @@
 # controladores/corte.py - Cálculos y reglas del Corte de caja
 from datetime import datetime
 
+from controladores.venta import IVA_TASA
 from modelos import corte as m_corte
 
 # Decisiones de negocio (cámbialas aquí si el cliente decide otra cosa)
@@ -14,6 +15,19 @@ class ErrorCorte(Exception):
 
 def _r(x):
     return round(float(x or 0), 2)
+
+
+def _iva_devuelto(turnos):
+    """(gravado_devuelto, iva_devuelto) de las devoluciones de los turnos.
+    Los precios incluyen IVA, así que el IVA de lo devuelto = monto x tasa / (1 + tasa),
+    solo para artículos que cobraban IVA (igual que al cobrar: se redondea cada devolución)."""
+    gravado = iva = 0.0
+    for t in turnos:
+        for d in m_corte.detalle_devoluciones(t):
+            if d["aplica_iva"]:
+                gravado += d["monto"]
+                iva += round(d["monto"] * IVA_TASA / (1 + IVA_TASA), 2)
+    return _r(gravado), _r(iva)
 
 
 def calcular(modo, caja, turno_actual):
@@ -42,6 +56,7 @@ def calcular(modo, caja, turno_actual):
     total_entradas = _r(sum(m["monto"] for m in entradas))
     total_salidas = _r(sum(m["monto"] for m in salidas))
     ventas_brutas = _r(tickets["ventas"])
+    gravado_devuelto, iva_devuelto = _iva_devuelto(turnos)
 
     return {
         "modo": modo,
@@ -61,8 +76,10 @@ def calcular(modo, caja, turno_actual):
         "fondo": fondo, "entradas": entradas, "salidas": salidas,
         "total_entradas": total_entradas, "total_salidas": total_salidas,
         "dinero_en_caja": _r(fondo + efectivo + total_entradas - total_salidas - devoluciones),
-        # impuestos
-        "iva_cobrado": _r(tickets["iva"]), "ventas_gravadas": _r(extra["gravadas"]),
+        # impuestos (NETOS de devoluciones, igual que Ventas Totales)
+        "iva_cobrado": _r(_r(tickets["iva"]) - iva_devuelto),
+        "ventas_gravadas": _r(_r(extra["gravadas"]) - gravado_devuelto),
+        "iva_devuelto": iva_devuelto,
         # arqueo (solo de los turnos ya cerrados)
         "turnos_cerrados": len(cerrados),
         "declarado": _r(sum(t["efectivo_declarado"] for t in cerrados)),

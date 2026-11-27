@@ -19,13 +19,16 @@ FONT_SMALL = ("Segoe UI", 8)
 FONT_BOLD = ("Segoe UI", 9, "bold")
 
 # (clave, texto del botón, tecla de atajo, solo administrador)
+# Los módulos de administración (Usuarios, Respaldos) no llevan botón en la barra: van en el menú "⚙ Cuenta".
+EN_MENU = {"usuarios", "respaldos"}
+
 MODULOS = [
     ("ventas", "F1 Ventas", "<F1>", False),
     ("productos", "F2 Productos", "<F2>", True),
     ("inventario", "F3 Inventario", "<F3>", False),
     ("compras", "Compras", None, True),
     ("corte", "Corte", None, False),
-    ("historial", "Historial de ventas", None, False),
+    ("historial", "Historial", None, False),
     ("usuarios", "Usuarios", None, True),
     ("respaldos", "Respaldos", None, True),
 ]
@@ -54,6 +57,10 @@ class VentanaPrincipal:
         root.title("CopyTec® Punto de Venta")
         root.geometry("1100x680")
         root.minsize(900, 560)
+        try:
+            root.state("zoomed")         # abre maximizada (Windows); si no se puede, queda 1100x680
+        except tk.TclError:
+            pass
         root.configure(bg=BG_MAIN)
         root.protocol("WM_DELETE_WINDOW", self.salir)
 
@@ -109,6 +116,8 @@ class VentanaPrincipal:
         marco = tk.Frame(top, bg=BG_TOOLBAR)
         marco.pack(side="left", fill="y", padx=4)
         for clave, texto, _atajo, _admin in MODULOS:
+            if clave in EN_MENU:
+                continue
             b = tk.Button(marco, text=texto, bg=BG_TOOLBAR, fg=FG_DARK, font=FONT_SMALL,
                           relief="flat", padx=6, pady=2, activebackground="#c5d9f0",
                           cursor="hand2", command=lambda c=clave: self.mostrar(c))
@@ -124,13 +133,18 @@ class VentanaPrincipal:
         tk.Label(texto, text="Le atiende:", bg=BG_HEADER, fg="#aad4ff", font=FONT_SMALL).pack(anchor="e")
         tk.Label(texto, text=sesion.usuario["nombre_real"], bg=BG_HEADER, fg=FG_WHITE,
                  font=FONT_BOLD).pack(anchor="e")
+        menu_btn = tk.Menubutton(interior, text="⚙ Cuenta ▾", bg="#546e7a", fg=FG_WHITE, font=FONT_SMALL,
+                                 relief="flat", padx=6, cursor="hand2", activebackground="#455a64",
+                                 activeforeground=FG_WHITE)
+        menu = tk.Menu(menu_btn, tearoff=0, font=("Segoe UI", 9))
         if sesion.es_admin:
-            tk.Button(interior, text="Turnos abiertos", bg="#6a5fc1", fg=FG_WHITE, font=FONT_SMALL,
-                      relief="flat", padx=6, cursor="hand2",
-                      command=self.turnos_abiertos).pack(side="left", padx=(0, 6))
-        tk.Button(interior, text="🔑 Mi contraseña", bg="#546e7a", fg=FG_WHITE, font=FONT_SMALL,
-                  relief="flat", padx=6, cursor="hand2",
-                  command=self.cambiar_mi_contrasena).pack(side="left", padx=(0, 6))
+            menu.add_command(label="Usuarios", command=lambda: self.mostrar("usuarios"))
+            menu.add_command(label="Respaldos", command=lambda: self.mostrar("respaldos"))
+            menu.add_command(label="Turnos abiertos", command=self.turnos_abiertos)
+            menu.add_separator()
+        menu.add_command(label="🔑 Mi contraseña", command=self.cambiar_mi_contrasena)
+        menu_btn.config(menu=menu)
+        menu_btn.pack(side="left", padx=(0, 6))
         tk.Button(interior, text="🔒 Cerrar turno", bg="#4a3f9f", fg=FG_WHITE, font=FONT_SMALL,
                   relief="flat", padx=6, cursor="hand2",
                   command=self.cerrar_turno).pack(side="left", padx=(0, 6))
@@ -154,7 +168,7 @@ class VentanaPrincipal:
         self.clave_actual = clave
 
         for c, b in self.botones.items():
-            b.config(bg=BG_ACTIVO if c == clave else BG_TOOLBAR)
+            b.config(bg=BG_ACTIVO if c == clave else BG_TOOLBAR)   # usuarios/respaldos no tienen botón
 
     def _crear_vista(self, clave, texto_boton):
         titulo = texto_boton.replace("F1 ", "").replace("F2 ", "").replace("F3 ", "")
@@ -267,3 +281,4 @@ class VentanaPrincipal:
             auth.cerrar_sesion()
             self.volver_al_login = True
             self.root.quit()         # main.py muestra el login; ahí el botón Salir cierra el programa
+

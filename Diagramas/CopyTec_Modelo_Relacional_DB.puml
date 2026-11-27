@@ -1,0 +1,98 @@
+@startuml CopyTec_Modelo_Relacional_DB
+title Modelo Relacional de Base de Datos (ERD) - Sistema POS CopyTec
+
+' Configuración visual estilo Entidad-Relación
+hide circle
+skinparam linetype ortho
+skinparam roundcorner 5
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #0284C7
+  HeaderBackgroundColor #E0F2FE
+  FontName Arial
+  FontSize 11
+}
+
+' ---------------------------------------------------------
+' TABLAS DEFINIDAS EN TU SCRIPT SQL
+' ---------------------------------------------------------
+
+entity "Usuarios" as usuarios {
+  * **id_usuario** : INT <<PK, AI>>
+  --
+  * nombre_real : VARCHAR(100)
+  * user_login : VARCHAR(50) <<Unique>>
+  * contrasenia_hash : VARCHAR(255)
+  * rol_sistema : VARCHAR(20) // Admin, Cajero
+}
+
+entity "Productos" as productos {
+  * **id_producto** : INT <<PK, AI>>
+  --
+  * codigo_barras : VARCHAR(50) <<Unique>>
+  * descripcion : VARCHAR(100)
+    departamento : VARCHAR(50)
+  * tipo_venta : VARCHAR(20) // UNIDAD_PIEZA, A_GRANEL, PAQUETE_KIT
+  * precio_costo : DECIMAL(10,2)
+  * porcentaje_ganancia : DECIMAL(5,2)
+  * precio_venta : DECIMAL(10,2)
+    precio_mayoreo : DECIMAL(10,2)
+    utiliza_inventario : BOOLEAN
+  * existencia_actual : DECIMAL(10,2)
+  * stock_minimo : DECIMAL(10,2)
+}
+
+entity "Ticket" as ticket {
+  * **folio** : INT <<PK, AI>>
+  --
+  * **id_usuario** : INT <<FK>>
+  * fecha_hora : DATETIME
+  * total : DECIMAL(10,2)
+  * pago_con : DECIMAL(10,2)
+  * estado : VARCHAR(20) // Activo, Pendiente, Pagado, Cancelado
+}
+
+entity "Corte_De_Caja" as corte {
+  * **id_corte** : INT <<PK, AI>>
+  --
+  * **id_usuario** : INT <<FK>>
+  * **id_caja** : INT <<FK>>
+  * fecha : DATE
+  * hora_inicio : TIME
+  * hora_fin : TIME
+  * efectivo_declarado : DECIMAL(10,2)
+  * total_ventas : DECIMAL(10,2)
+  * total_ganancia : DECIMAL(10,2)
+}
+
+' ---------------------------------------------------------
+' TABLA PUENTE DE TU DIAGRAMA DE CLASES (CONEXIÓN N:M)
+' ---------------------------------------------------------
+
+entity "Detalle_Venta (Tabla Puente)" as detalle #FEF3C7 {
+  * **id_detalle** : INT <<PK, AI>>
+  --
+  * **folio_ticket** : INT <<FK>>
+  * **id_producto** : INT <<FK>>
+  * cantidad : DECIMAL(10,2)
+  * precio_unitario : DECIMAL(10,2)
+  * subtotal : DECIMAL(10,2)
+}
+
+' ---------------------------------------------------------
+' RELACIONES Y CARDINALIDADES (PATA DE GALLO)
+' ---------------------------------------------------------
+
+' Un Usuario registra muchos Tickets (1 a N)
+usuarios ||--o{ ticket : "registra / cobra"
+
+' Un Usuario realiza muchos Cortes de Caja (1 a N)
+usuarios ||--o{ corte : "realiza / firma"
+
+' Un Ticket contiene uno o muchos renglones de Detalle_Venta (1 a N)
+ticket ||..|{ detalle : "contiene"
+
+' Un Producto aparece en cero o muchos renglones de Detalle_Venta (1 a N)
+productos ||..o{ detalle : "se vende en"
+
+@enduml

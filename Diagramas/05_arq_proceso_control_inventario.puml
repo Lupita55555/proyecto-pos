@@ -1,0 +1,57 @@
+@startuml 05_Arq_Proceso_Control_Inventario
+title Arquitectura de Proceso: Control General e Ingreso de Inventario (F3)
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Usuario ingresa al apartado "Inventario" (F3);
+
+split
+  :Seleccionar "+ Agregar";
+  :Escanear `codigoBarras` e ingresar unidades de entrada;
+  |Capa de Negocio (Clases y Objetos)|
+  :Instanciar **CompraMercancia** -> `registrarEntrada()`;
+  :Ejecutar `Producto.actualizarStock(+cantidad)`;
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: INSERT]</b> Registrar entrada en **CompraMercancia**;
+  :<b>[BD: UPDATE]</b> Sumar `existencia` en tabla **Productos**;
+
+split again
+  :Seleccionar "Productos bajos en Inventario";
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Producto.verificarAlertaStock()`;
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: SELECT]</b> Consultar **Productos** donde `existenciaActual <= stockMinimo`;
+  |Capa de Presentación (GUI)|
+  :Desplegar listado de alerta para reabastecimiento;
+
+split again
+  :Seleccionar "Reportes / Kardex";
+  if (¿Tipo de consulta?) then (Reporte Global)
+    |Capa de Negocio (Clases y Objetos)|
+    :Invocar `CatalogoProductosController.obtenerReporteRotacion()`;
+    |Capa de Datos (Base de Datos)|
+    :<b>[BD: SELECT]</b> Consolidar existencias y costos desde **Productos**;
+    |Capa de Presentación (GUI)|
+    :Mostrar informe con DTO **ReporteRotacion**;
+  else (Kardex / Movimientos)
+    |Capa de Datos (Base de Datos)|
+    :<b>[BD: SELECT]</b> Consultar historial en **MovimientoInventario** y **Kardex_Turnos**;
+    |Capa de Presentación (GUI)|
+    :Desplegar bitácora filtrada por fechas y usuarios;
+  endif
+end split
+
+stop
+@enduml

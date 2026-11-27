@@ -66,9 +66,17 @@ def suma_devoluciones(conn, turno):
     """Devoluciones hechas por el dueño del turno desde que lo abrió (se asumen en efectivo)."""
     return conn.execute(
         "SELECT COALESCE(SUM(monto), 0) FROM Devoluciones "
-        "WHERE id_usuario = ? AND fecha_hora >= ?",
-        (turno["id_usuario"], turno["fecha_inicio"]),
+        "WHERE id_turno = ? OR (id_turno IS NULL AND id_usuario = ? AND fecha_hora >= ?)",
+        (turno["id_turno"], turno["id_usuario"], turno["fecha_inicio"]),
     ).fetchone()[0]
+
+
+def turno_abierto_conn(conn, id_usuario):
+    """Turno abierto del usuario, leído con la conexión de la transacción en curso."""
+    fila = conn.execute(
+        "SELECT * FROM Turnos WHERE id_usuario = ? AND estado = 'ABIERTO' "
+        "ORDER BY id_turno DESC LIMIT 1", (id_usuario,)).fetchone()
+    return dict(fila) if fila else None
 
 
 def marcar_cerrado(conn, id_turno, declarado, esperado, diferencia, cerrado_por):

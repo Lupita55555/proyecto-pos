@@ -7,6 +7,7 @@ UNIDAD, GRANEL = "UNIDAD_PIEZA", "A_GRANEL"
 
 IVA_TASA = 0.16                    # los precios de venta INCLUYEN IVA (supuesto a confirmar con el cliente)
 PERMITIR_VENTA_SIN_STOCK = False   # False = no deja vender más de lo que hay en inventario
+MAX_NOMBRE_TICKET = 30             # largo máximo del nombre que se le da a un ticket (F5)
 MAX_TICKETS = 8                    # tickets abiertos a la vez (el Ticket 1 siempre existe)
 
 
@@ -59,6 +60,15 @@ def cerrar_ticket(carritos, indice):
     if indice == 0:
         raise ErrorVenta("El Ticket 1 no se puede cerrar.")
     carritos.pop(indice)
+
+
+def renombrar_ticket(carrito, nombre):
+    """F5 Cambiar: le pone nombre al ticket (p. ej. el cliente). Vacío = vuelve a 'Ticket N'."""
+    nombre = " ".join((nombre or "").split())
+    if len(nombre) > MAX_NOMBRE_TICKET:
+        raise ErrorVenta(f"El nombre no puede pasar de {MAX_NOMBRE_TICKET} caracteres.")
+    carrito.nombre = nombre or f"Ticket {carrito.numero}"
+    return carrito.nombre
 
 
 # ── Líneas del carrito ────────────────────────────────────────────────────────

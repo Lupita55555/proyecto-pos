@@ -65,8 +65,21 @@ def suma_devoluciones(turno):
     fin = turno.get("fecha_fin")
     return consultar_uno(
         "SELECT COALESCE(SUM(monto), 0) AS monto FROM Devoluciones "
-        "WHERE id_usuario = ? AND fecha_hora >= ? AND (? IS NULL OR fecha_hora <= ?)",
-        (turno["id_usuario"], turno["fecha_inicio"], fin, fin))["monto"]
+        "WHERE id_turno = ? OR (id_turno IS NULL AND id_usuario = ? AND fecha_hora >= ? "
+        "AND (? IS NULL OR fecha_hora <= ?))",
+        (turno["id_turno"], turno["id_usuario"], turno["fecha_inicio"], fin, fin))["monto"]
+
+
+def detalle_devoluciones(turno):
+    """Cada devolución del turno (mismo criterio que suma_devoluciones) con su monto y si el
+    artículo devuelto cobraba IVA. Sirve para descontar el IVA devuelto del Corte."""
+    fin = turno.get("fecha_fin")
+    return consultar(
+        "SELECT d.monto, COALESCE(dt.aplica_iva, 1) AS aplica_iva "
+        "FROM Devoluciones d JOIN Detalle_Ticket dt ON dt.id_detalle = d.id_detalle "
+        "WHERE d.id_turno = ? OR (d.id_turno IS NULL AND d.id_usuario = ? AND d.fecha_hora >= ? "
+        "AND (? IS NULL OR d.fecha_hora <= ?))",
+        (turno["id_turno"], turno["id_usuario"], turno["fecha_inicio"], fin, fin))
 
 
 def insertar_corte(tipo, fecha, hora_inicio, hora_fin, id_usuario, id_caja, id_turno,

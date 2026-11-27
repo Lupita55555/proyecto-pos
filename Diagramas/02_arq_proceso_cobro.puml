@@ -1,0 +1,65 @@
+@startuml 02_Arq_Proceso_Cobro
+title Arquitectura de Proceso: Cobro de Ticket (Ventana Modal)
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Desplegar **VentanaModalCobro** (`abrirModal(total, articulos)`);
+:Cargar `lblTotalACobrar` y `lblTotalArticulos`;
+:Seleccionar Enum **TipoPago** (`EFECTIVO`, `TARJETA`, `MIXTO`, `TRANSFERENCIA`);
+
+if (¿Método requiere efectivo / monto manual?) then (sí)
+  :Cajero ingresa monto en `txtPagoCon`;
+  :Ejecutar `actualizarCambioRealTime()` (`txtPagoCon - Total`);
+  :Desplegar resultado en `lblCambio`;
+endif
+
+switch (¿Acción del usuario?)
+case ( F1 - Cobrar e Imprimir )
+  |Capa de Negocio (Clases y Objetos)|
+  :Instanciar **Pago** y **DetallePago** (si `esMixto = true`);
+  :Validar monto y ejecutar `Pago.registrarPago()`;
+  :Ejecutar `Ticket.asociarPago(Pago)` y `Ticket.cerrarTicket()`;
+  :Ejecutar `Producto.actualizarStock(-cantidad)`;
+
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: INSERT]</b> Guardar en **Ticket**, **Detalle_Venta**, **Pago** y **DetallePago**;
+  :<b>[BD: UPDATE]</b> Descontar `existenciaActual` en **Productos**;
+  :<b>[BD: UPDATE]</b> Acumular venta en **Kardex_Turnos**;
+
+  |Capa de Presentación (GUI)|
+  :Enviar bytes de impresión a la ticketera física;
+  :Limpiar pantalla y cerrar ticket;
+
+case ( F2 - Cobrar sin Imprimir )
+  |Capa de Negocio (Clases y Objetos)|
+  :Instanciar **Pago** y **DetallePago** (si `esMixto = true`);
+  :Validar monto y ejecutar `Pago.registrarPago()`;
+  :Ejecutar `Ticket.asociarPago(Pago)` y `Ticket.cerrarTicket()`;
+  :Ejecutar `Producto.actualizarStock(-cantidad)`;
+
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: INSERT]</b> Guardar venta y pago silenciosamente en BD;
+  :<b>[BD: UPDATE]</b> Descontar `existenciaActual` en **Productos** y sumar a **Kardex_Turnos**;
+
+  |Capa de Presentación (GUI)|
+  :Limpiar pantalla y cerrar ticket;
+
+case ( ESC - Cancelar )
+  :Ejecutar `presionarESC_Cancelar()`;
+  :Regresar a Pantalla de Venta manteniendo los artículos;
+endswitch
+
+stop
+@enduml

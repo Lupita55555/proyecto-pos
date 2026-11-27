@@ -2,8 +2,10 @@
 from datetime import datetime
 
 from controladores.dinero import parsear_cantidad
+from controladores.turnos import calcular_esperado
 from db.conexion import transaccion
 from modelos import historial as m, inventario as m_inv, kardex as m_kar, ventas as m_ventas
+from modelos import turnos as m_turnos
 
 CANCELAR_REQUIERE_ADMIN = True      # un cajero necesita la autorización de un administrador
 DEVOLVER_REQUIERE_ADMIN = False
@@ -133,8 +135,19 @@ def devolver_articulo(id_detalle, texto_cantidad, motivo, reintegrar, id_usuario
     with transaccion() as conn:
         d = m.leer_detalle(conn, id_detalle)                 # datos frescos
         cantidad, monto, _disp = _calcular_devolucion(d, texto_cantidad)
+        # La devolución sale del efectivo del turno abierto de quien la procesa.
+        turno = m_turnos.turno_abierto_conn(conn, id_usuario)
+        if turno is None:
+            raise ErrorHistorial("Para devolver dinero necesitas un turno abierto.")
+        en_caja = calcular_esperado(conn, turno)["esperado"]
+        if monto > en_caja:
+            raise ErrorHistorial(
+                f"No hay suficiente efectivo en caja para devolver ${monto:,.2f} "
+                f"(hay ${max(en_caja, 0):,.2f}). Registra una entrada de efectivo (F7) y vuelve a intentarlo.")
         m.sumar_devuelto(conn, id_detalle, cantidad)
         m.insertar_devolucion(conn, id_detalle, cantidad, monto, id_usuario)
+        conn.execute("UPDATE Devoluciones SET id_turno = ? WHERE rowid = last_insert_rowid()",
+                     (turno["id_turno"],))
         if reintegrar and d["id_producto"] is not None and d["utiliza_inventario"]:
             nueva = m_kar.sumar_existencia(conn, d["id_producto"], cantidad)
             texto = f"Devolución ticket {d['folio']}: {motivo}"

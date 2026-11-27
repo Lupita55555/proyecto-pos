@@ -25,6 +25,13 @@ def _migrar(conn):
         conn.execute("ALTER TABLE Turnos ADD COLUMN cerrado_por INTEGER "
                      "REFERENCES Usuarios(id_usuario)")
 
+    # Devoluciones.id_turno: turno (abierto) de quien procesó la devolución; de ahí sale el efectivo.
+    # Las devoluciones viejas quedan en NULL y se siguen contando por usuario y horario.
+    columnas = [fila["name"] for fila in conn.execute("PRAGMA table_info(Devoluciones)")]
+    if columnas and "id_turno" not in columnas:
+        conn.execute("ALTER TABLE Devoluciones ADD COLUMN id_turno INTEGER "
+                     "REFERENCES Turnos(id_turno)")
+
     # Ventas pendientes (F6). Tablas propias para no gastar folios de Ticket ni mezclarse con
     # el Historial, el Corte o los reportes. Un pendiente se borra al retomarlo o descartarlo.
     conn.execute(

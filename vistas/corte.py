@@ -174,6 +174,9 @@ class VistaCorte(tk.Frame):
         self._seccion(izq, "🧾", "Impuestos")
         self._detalle(izq, "IVA (16%) – Cobrado", formato(c["iva_cobrado"]), FG_GRAY)
         self._detalle(izq, "IVA (16%) – Ventas Gravadas", formato(c["ventas_gravadas"]), FG_GRAY)
+        if c["iva_devuelto"]:                      # transparencia: ya viene descontado arriba
+            self._detalle(izq, "Incluye descuento de IVA por devoluciones",
+                          _menos(c["iva_devuelto"]), FG_RED)
 
         # ── columna derecha ──
         self._seccion(der, "📈", "Ganancia", formato(c["ganancia"]), FG_BLUE)

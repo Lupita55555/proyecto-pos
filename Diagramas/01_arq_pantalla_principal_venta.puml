@@ -1,0 +1,71 @@
+@startuml 01_Arq_Pantalla_Principal_Venta
+title Arquitectura de Proceso: Pantalla Principal de Venta (F1)
+
+skinparam swimlaneWidth 300
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
+
+|#E2E8F0|Capa de Presentación (GUI)|
+|#F1F5F9|Capa de Negocio (Clases y Objetos)|
+|#FEF3C7|Capa de Datos (Base de Datos)|
+
+|Capa de Presentación (GUI)|
+start
+:Cajero selecciona pestaña de Venta (Ticket 1 / Ticket 2);
+
+repeat
+  :Ingresar o escanear `codigoBarras`;
+
+  |Capa de Negocio (Clases y Objetos)|
+  :Invocar `VentaController.buscarProducto(codigoBarras)`;
+
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: SELECT]</b> Consultar tabla **Productos**\n(`precioVenta`, `existencia`, `gravaIVA`);
+
+  |Capa de Negocio (Clases y Objetos)|
+  if (¿Producto existe y tiene stock?) then (sí)
+    :Instanciar **Ticket** y **DetalleTicket**;
+    :Ejecutar `Ticket.agregarItem(Producto, cant)`\ny `DetalleTicket.calcularSubtotal()`;
+
+    |Capa de Presentación (GUI)|
+    :Actualizar Grid de venta, stock y Display Total azul;
+  else (no)
+    :Mostrar alerta ("Sin stock" o "Producto no registrado");
+  endif
+repeat while (¿Desea ingresar más productos?) is (sí)
+
+|Capa de Presentación (GUI)|
+switch (Acción seleccionada en la pantalla de Venta)
+case ( Presionar F12 )
+  :Abrir **VentanaModalCobro**;
+  stop
+case ( Presionar F6 )
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Ticket.pausarTicket()` (`estado = 'Pendiente'`);
+  |Capa de Presentación (GUI)|
+  :Liberar pantalla para nuevo Ticket;
+  stop
+case ( Presionar F7 / F8 )
+  |Capa de Negocio (Clases y Objetos)|
+  :Instanciar **MovimientoInventario** / **Movimientos_Caja**;
+  |Capa de Datos (Base de Datos)|
+  :<b>[BD: INSERT]</b> Guardar flujo manual en **Movimientos_Caja**;
+  stop
+case ( Presionar F11 )
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `DetalleTicket.aplicarDescuentoMayoreo()`;
+  |Capa de Presentación (GUI)|
+  :Actualizar precio unitario y Total en el Grid;
+case ( Presionar Eliminar )
+  |Capa de Negocio (Clases y Objetos)|
+  :Ejecutar `Ticket.eliminarItem(idItem)`;
+  |Capa de Presentación (GUI)|
+  :Quitar línea del Grid y recalcular Total;
+endswitch
+
+stop
+@enduml
