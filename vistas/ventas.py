@@ -432,7 +432,7 @@ class VistaVentas(tk.Frame):
         self._mostrar_ultima_venta()
         self._mensaje(f"Venta guardada. Folio {resultado['folio']}")
         if resultado.get("imprimir"):
-            dlg.ver_ticket(self._top, resultado["folio"])
+            dlg.imprimir_ticket(self._top, resultado["folio"])
         self.entry.focus_set()
 
     def _cambiar_nombre(self):

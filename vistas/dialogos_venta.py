@@ -270,28 +270,70 @@ def pedir_notas(master, actual=""):
 # Vista previa del ticket
 # ═════════════════════════════════════════════════════════════════════════════
 class DialogoTicket(_Base):
-    def __init__(self, master, texto):
-        super().__init__(master, "Ticket de venta", 340)
+    """Vista previa del ticket con botones para imprimirlo y para elegir la impresora."""
+    def __init__(self, master, texto, folio=None, copia=False):
+        from controladores import impresion as c_imp
+        super().__init__(master, "Ticket de venta", 360)
+        self.texto, self.folio, self.copia = texto, folio, copia
         cuerpo = self._cuerpo()
         lineas = texto.count("\n") + 1
-        caja = tk.Text(cuerpo, font=("Courier New", 9), width=32, height=min(lineas + 1, 30),
+        ancho = max((len(l) for l in texto.split("\n")), default=32)
+        caja = tk.Text(cuerpo, font=("Courier New", 9), width=max(ancho, 32), height=min(lineas + 1, 30),
                        relief="solid", bd=1, wrap="none")
         caja.insert("1.0", texto)
         caja.config(state="disabled")
         caja.pack()
-        tk.Label(cuerpo, text="Vista previa. La impresión en ticketera se conecta más adelante.",
-                 bg=BG_MAIN, fg=FG_GRAY, font=("Segoe UI", 8), wraplength=300, justify="left"
-                 ).pack(anchor="w", pady=(6, 0))
-        tk.Button(cuerpo, text="Cerrar", bg=BTN_GRAY, fg=FG_DARK, font=FONT_BOLD, relief="flat", bd=1,
-                  padx=18, pady=5, cursor="hand2", command=self.destroy).pack(anchor="w", pady=(10, 0))
+        botones = tk.Frame(cuerpo, bg=BG_MAIN)
+        botones.pack(anchor="w", pady=(10, 0))
+        tk.Button(botones, text="🖨 Imprimir", bg=BTN_GRAY, fg=FG_DARK, font=FONT_BOLD, relief="flat", bd=1,
+                  padx=14, pady=5, cursor="hand2", command=self._imprimir).pack(side="left", padx=(0, 6))
+        tk.Button(botones, text="⚙ Impresora", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL, relief="flat", bd=1,
+                  padx=10, pady=5, cursor="hand2", command=self._impresora).pack(side="left", padx=(0, 6))
+        tk.Button(botones, text="Cerrar", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL, relief="flat", bd=1,
+                  padx=14, pady=5, cursor="hand2", command=self.destroy).pack(side="left")
+        self.estado = tk.Label(cuerpo, text="", bg=BG_MAIN, fg=FG_GRAY, font=("Segoe UI", 8),
+                               wraplength=320, justify="left")
+        self.estado.pack(anchor="w", pady=(6, 0))
         self.bind("<Return>", lambda e: self.destroy())
         self._mostrar()
 
+    def _imprimir(self):
+        from controladores import impresion as c_imp
+        try:
+            if self.folio is not None:            # se regenera con el ancho del papel configurado
+                pdf = c_imp.imprimir_ticket(self.folio, self.copia)
+            else:
+                pdf = c_imp.imprimir_texto(self.texto)
+        except c_imp.ErrorImpresion as e:
+            messagebox.showwarning("Imprimir", str(e), parent=self)
+            return
+        except Exception as e:
+            messagebox.showerror("Imprimir", f"No se pudo imprimir:\n{e}", parent=self)
+            return
+        self.estado.config(text=f"Guardado como PDF en:\n{pdf}" if pdf else "Ticket enviado a la impresora.")
 
-def ver_ticket(master, folio):
+    def _impresora(self):
+        from vistas.dialogo_impresora import configurar_impresora
+        configurar_impresora(self)
+        self.grab_set()
+
+
+def ver_ticket(master, folio, copia=False):
+    from controladores import impresion as c_imp
     try:
-        texto = texto_ticket(folio)
+        texto = texto_ticket(folio, ancho=c_imp.leer_config()["ancho"], copia=copia)
     except Exception as e:
         messagebox.showerror("Ticket", f"No se pudo generar el ticket:\n{e}", parent=master)
         return
-    _esperar(master, DialogoTicket(master, texto))
+    _esperar(master, DialogoTicket(master, texto, folio, copia))
+
+
+def imprimir_ticket(master, folio):
+    """F1 al cobrar: manda el ticket a la impresora. Si no se puede, avisa y lo muestra en pantalla."""
+    from controladores import impresion as c_imp
+    try:
+        c_imp.imprimir_ticket(folio)
+    except Exception as e:
+        messagebox.showwarning("Imprimir", f"{e}\n\nSe muestra el ticket en pantalla; desde ahí puedes "
+                                           "elegir la impresora con «⚙ Impresora».", parent=master)
+        ver_ticket(master, folio)

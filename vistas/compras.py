@@ -133,6 +133,9 @@ class VistaCompras(tk.Frame):
         self.chk_recalcular = tk.Checkbutton(opciones, text="Recalcular el precio de venta con su % de ganancia",
                                              variable=self.var_recalcular, bg=BG_MAIN, font=FONT_LABEL)
         self.chk_recalcular.pack(anchor="w")
+        self.var_caja = tk.BooleanVar(value=True)
+        tk.Checkbutton(opciones, text="Pagar con efectivo de la caja (se descuenta como salida)",
+                       variable=self.var_caja, bg=BG_MAIN, font=FONT_LABEL).pack(anchor="w")
         tk.Button(f4, text="✔ Registrar compra", bg=BTN_GREEN, fg=FG_WHITE, font=FONT_BOLD, relief="flat",
                   padx=16, pady=6, cursor="hand2", command=self._registrar).pack(side="right")
         self.lbl_total = tk.Label(f4, text="Total: $0.00", bg=BG_MAIN, font=FONT_TOTAL, fg=FG_DARK)
@@ -245,7 +248,7 @@ class VistaCompras(tk.Frame):
             messagebox.showwarning("Compras", "Agrega al menos un producto.", parent=self)
             return
         total = round(sum(l["cantidad"] * l["costo"] for l in self.lineas), 2)
-        extra = ""
+        extra = "\nSe descontará del efectivo de la caja." if self.var_caja.get() else ""
         if self.var_actualizar.get():
             extra = "\nSe actualizará el costo de los productos" + (
                 " y se recalculará su precio de venta." if self.var_recalcular.get() else ".")
@@ -259,7 +262,7 @@ class VistaCompras(tk.Frame):
         try:
             r = c_compras.registrar_compra(datos, self._id_proveedor(), self.var_ref.get(), "",
                                            self.var_actualizar.get(), self.var_recalcular.get(),
-                                           sesion.usuario["id_usuario"])
+                                           sesion.usuario["id_usuario"], self.var_caja.get())
         except c_compras.ErrorCompra as e:
             messagebox.showwarning("No se pudo registrar", str(e), parent=self)
             return

@@ -3,7 +3,8 @@ from datetime import date, datetime
 
 from controladores.dinero import parsear_cantidad, parsear_monto
 from db.conexion import transaccion
-from modelos import compras as m
+from controladores.turnos import calcular_esperado
+from modelos import compras as m, efectivo as m_efectivo, turnos as m_turnos
 
 MAX_LINEAS = 200
 MAX_REFERENCIA = 40
@@ -70,10 +71,12 @@ def validar_linea(producto, texto_cantidad, texto_costo):
 
 
 def registrar_compra(lineas, id_proveedor, referencia, notas, actualizar_costo, recalcular_precio,
-                     id_usuario):
+                     id_usuario, pagar_de_caja=False):
     """lineas: [{'id_producto', 'cantidad', 'costo'}]. Todo se guarda completo o nada.
     Suma las existencias, deja el movimiento ENTRADA en el Kardex y (opcional) actualiza el costo
-    del producto y recalcula su precio de venta con su % de ganancia."""
+    del producto y recalcula su precio de venta con su % de ganancia.
+    pagar_de_caja: descuenta el total del efectivo del turno abierto de quien registra (queda como
+    SALIDA de efectivo, igual que F8) y rechaza la compra si no hay suficiente en caja."""
     if not lineas:
         raise ErrorCompra("Agrega al menos un producto.")
     if len(lineas) > MAX_LINEAS:
@@ -119,6 +122,17 @@ def registrar_compra(lineas, id_proveedor, referencia, notas, actualizar_costo, 
             m.registrar_entrada(conn, p["id_producto"], cantidad, nueva, motivo, id_usuario)
         total = round(total, 2)
         m.poner_total(conn, id_compra, total)
+        if pagar_de_caja:
+            turno = m_turnos.turno_abierto_conn(conn, id_usuario)
+            if turno is None:
+                raise ErrorCompra("Para pagar de la caja necesitas un turno abierto.")
+            en_caja = calcular_esperado(conn, turno)["esperado"]
+            if total > en_caja:
+                raise ErrorCompra(
+                    f"No hay suficiente efectivo en caja para pagar ${total:,.2f} (hay ${max(en_caja, 0):,.2f}). "
+                    "Desmarca «Pagar con efectivo de la caja» o registra una entrada de efectivo (F7).")
+            concepto = f"Compra #{id_compra}" + (f" - {prov['nombre']}" if prov else "")
+            m_efectivo.insertar_movimiento(conn, turno["id_turno"], "SALIDA", total, concepto[:80], id_usuario)
     return {"id_compra": id_compra, "total": total, "lineas": len(lineas)}
 
 
