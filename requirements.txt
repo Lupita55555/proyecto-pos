@@ -1,0 +1,3 @@
+# Dependencias del programa (la herramienta de empaquetado, PyInstaller, la instala construir_exe.bat)
+bcrypt>=4.0
+openpyxl>=3.1

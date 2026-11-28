@@ -10,6 +10,8 @@ from vistas.ventana_principal import VentanaPrincipal
 def main():
     inicializar_db()
     root = tk.Tk()
+    from controladores import registro
+    registro.instalar(root)
     root.withdraw()                      # oculta la ventana principal mientras se hace login
 
     while True:

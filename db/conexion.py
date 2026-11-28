@@ -32,6 +32,26 @@ def _migrar(conn):
         conn.execute("ALTER TABLE Devoluciones ADD COLUMN id_turno INTEGER "
                      "REFERENCES Turnos(id_turno)")
 
+    # Compras (entrada de mercancía con proveedor y costo).
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS Compras ("
+        " id_compra    INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " fecha_hora   TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
+        " id_usuario   INTEGER NOT NULL REFERENCES Usuarios(id_usuario),"
+        " id_proveedor INTEGER REFERENCES Proveedores(id_proveedor),"
+        " referencia   TEXT,"
+        " total        REAL NOT NULL DEFAULT 0,"
+        " notas        TEXT)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS Detalle_Compra ("
+        " id_detalle_compra INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " id_compra      INTEGER NOT NULL REFERENCES Compras(id_compra),"
+        " id_producto    INTEGER NOT NULL REFERENCES Productos(id_producto),"
+        " cantidad       REAL NOT NULL,"
+        " costo_unitario REAL NOT NULL,"
+        " importe        REAL NOT NULL,"
+        " costo_anterior REAL NOT NULL DEFAULT 0)")
+
     # Ventas pendientes (F6). Tablas propias para no gastar folios de Ticket ni mezclarse con
     # el Historial, el Corte o los reportes. Un pendiente se borra al retomarlo o descartarlo.
     conn.execute(

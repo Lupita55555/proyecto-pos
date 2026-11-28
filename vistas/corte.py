@@ -168,10 +168,10 @@ class VistaCorte(tk.Frame):
             self._detalle(izq, "Devoluciones en efectivo", _menos(c["devoluciones"]), FG_RED)
             self._subtotal(izq, formato(c["dinero_en_caja"]))
 
-        self._seccion(izq, "🪙", "Entradas de efectivo")
+        self._seccion(izq, "💵", "Entradas de efectivo")
         self._lista_movs(izq, c["entradas"], "- No hubo Entradas en Efectivo -", FG_GREEN)
 
-        self._seccion(izq, "🧾", "Impuestos")
+        self._seccion(izq, "💵", "Impuestos")
         self._detalle(izq, "IVA (16%) – Cobrado", formato(c["iva_cobrado"]), FG_GRAY)
         self._detalle(izq, "IVA (16%) – Ventas Gravadas", formato(c["ventas_gravadas"]), FG_GRAY)
         if c["iva_devuelto"]:                      # transparencia: ya viene descontado arriba

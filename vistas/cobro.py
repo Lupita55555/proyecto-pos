@@ -28,7 +28,7 @@ FONT_PAGO = ("Segoe UI", 14, "bold")
 FONT_COUNT = ("Segoe UI", 22, "bold")
 
 METODOS = [("EFECTIVO", "💰", "Efectivo"), ("TARJETA", "💳", "Tarjeta"),
-           ("MIXTO", "🪙", "Mixto"), ("TRANSFERENCIA", "🏦", "Transferencia")]
+           ("MIXTO", "🔀", "Mixto"), ("TRANSFERENCIA", "🏦", "Transferencia")]
 
 
 def _fmt_cant(x):
@@ -174,7 +174,7 @@ class VentanaCobro(tk.Toplevel):
         tk.Button(right, text="🖨  F1 – Cobrar e Imprimir", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL,
                   relief="flat", bd=1, padx=8, pady=10, cursor="hand2",
                   command=lambda: self._finalizar(True)).pack(**pad, pady=(16, 6))
-        tk.Button(right, text="🪙  F2 – Cobrar sin imprimir", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL,
+        tk.Button(right, text="🔀  F2 – Cobrar sin imprimir", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL,
                   relief="flat", bd=1, padx=8, pady=10, cursor="hand2",
                   command=lambda: self._finalizar(False)).pack(**pad, pady=6)
         tk.Button(right, text="⌨  ESC – Cancelar", bg=BTN_GRAY, fg=FG_DARK, font=FONT_LABEL,

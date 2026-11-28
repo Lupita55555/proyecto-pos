@@ -29,6 +29,7 @@ MODULOS = [
     ("compras", "Compras", None, True),
     ("corte", "Corte", None, False),
     ("historial", "Historial", None, False),
+    ("reportes", "Reportes", None, True),
     ("usuarios", "Usuarios", None, True),
     ("respaldos", "Respaldos", None, True),
 ]
@@ -181,6 +182,12 @@ class VentanaPrincipal:
         if clave == "corte":
             from vistas.corte import VistaCorte
             return VistaCorte(self.contenido)
+        if clave == "compras":
+            from vistas.compras import VistaCompras
+            return VistaCompras(self.contenido)
+        if clave == "reportes":
+            from vistas.reportes import VistaReportes
+            return VistaReportes(self.contenido)
         if clave == "inventario":
             from vistas.inventario import VistaInventario
             return VistaInventario(self.contenido)
@@ -281,4 +288,3 @@ class VentanaPrincipal:
             auth.cerrar_sesion()
             self.volver_al_login = True
             self.root.quit()         # main.py muestra el login; ahí el botón Salir cierra el programa
-
