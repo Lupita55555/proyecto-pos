@@ -1,7 +1,6 @@
-@startuml 03_Arq_Proceso_Gestion_Productos
-title Arquitectura de Proceso: Gestión y Alta de Productos (F2)
+@startuml Proceso_Gestion_Y_Alta_Productos_Clases
+title Proceso de Gestión y Alta de Productos (Nivel Detalle - Clases, objetos y atributos)
 
-skinparam swimlaneWidth 300
 skinparam activity {
   BackgroundColor #F8FAFC
   BorderColor #334155
@@ -9,52 +8,468 @@ skinparam activity {
   FontSize 11
 }
 
-|#E2E8F0|Capa de Presentación (GUI)|
-|#F1F5F9|Capa de Negocio (Clases y Objetos)|
-|#FEF3C7|Capa de Datos (Base de Datos)|
-
-|Capa de Presentación (GUI)|
 start
-:Administrador abre Catálogo de Productos (F2) -> `+ Nuevo` / `Modificar`;
-:Capturar `codigoBarras`, `descripcion` y `departamento`;
-:Seleccionar Enum **TipoVenta** (`UNIDAD_PIEZA`, `A_GRANEL`, `PAQUETE_KIT`);
+:* botón "F2 Productos" de la barra superior (tk.Button) o tecla F2
+* VentanaPrincipal
+** MODULOS (clave, texto, atajo, solo administrador)
+** mostrar("productos")
+** clave_actual
+** vista
+** contenido
+* Sesion
+** es_admin
+* VistaProductos
+** master (contenido);
+:* tree (ttk.Treeview con código, descripción, precio y existencia)
+* buscar_var (tk.StringVar)
+* titulo_var (tk.StringVar "NUEVO PRODUCTO")
+* v (diccionario de tk.StringVar del formulario)
+* e_codigo, e_descripcion (tk.Entry)
+* dep_cb, prov_cb (ttk.Combobox)
+* boton_guardar (tk.Button "Crear artículo")
+* VistaProductos
+** id_editando (None = producto nuevo)
+** _calculando
+** _deps
+** _provs
+** _cargar_catalogos()
+** _refrescar_lista()
+** _modo_nuevo()
+* productos (modelo)
+** buscar(texto)
+* catalogos (modelo)
+** listar("departamentos")
+** listar("proveedores")
+* Productos
+** id_producto
+** codigo_barras
+** descripcion
+** precio_venta
+** existencia_actual
+** stock_minimo
+** utiliza_inventario;
 
-|Capa de Negocio (Clases y Objetos)|
-:Invocar **CatalogoProductosController** e instanciar **Producto**;
-if (¿Es `PAQUETE_KIT` o tiene oferta?) then (sí)
-  :Asociar objetos **KitComponente** y/o validar **Promocion** (`validarVigencia()`);
-endif
+repeat
+  switch (¿Qué acción realiza el Administrador en Productos?)
 
-partition "Cálculo de Precios en Tiempo Real" {
-  |Capa de Presentación (GUI)|
-  :Ingresar `precioCosto` y `porcentajeGanancia`;
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `Producto.calcularPrecioVenta()`\n(`Costo * (1 + Ganancia / 100)`);
-  |Capa de Presentación (GUI)|
-  :Mostrar `precioVenta` calculado y capturar `precioMayoreo`;
-}
+  case ( Buscar producto en la lista )
+    :* buscar_var (tk.StringVar con trace_add "write")
+* entry de búsqueda (tk.Entry)
+* tree (ttk.Treeview, tag "bajo" en rojo)
+* VistaProductos
+** buscar_var
+** _refrescar_lista()
+* productos (modelo)
+** buscar(texto)
+* Productos
+** codigo_barras
+** descripcion
+** precio_venta
+** existencia_actual
+** stock_minimo
+** utiliza_inventario;
 
-partition "Configuración de Inventario" {
-  if (¿El producto utiliza inventario?) then (sí)
-    :Activar `utilizaInventario = true` y capturar `existenciaActual` y `stockMinimo`;
-  else (no)
-    :Desactivar control de stock (`utilizaInventario = false`);
-  endif
-}
+  case ( Administrar catálogos auxiliares )
+    :* botón "🏢 Departamentos" (tk.Button)
+* botón "🚚 Proveedores" (tk.Button)
+* DialogoCatalogo (vistas/catalogo_dialogo.py)
+** tipo ("departamentos" o "proveedores")
+** titulo
+* VistaProductos
+** _abrir_catalogo(tipo, titulo)
+* catalogos (modelo)
+** listar(tipo)
+* Departamentos
+** id_departamento
+** nombre
+* Proveedores
+** id_proveedor
+** nombre
+** telefono;
+    :* dep_cb, prov_cb (ttk.Combobox)
+* tree (ttk.Treeview)
+* VistaProductos
+** _cargar_catalogos()
+** _refrescar_lista()
+** _deps
+** _provs
+** _id_combo(combo, lista)
+** _seleccionar_combo(combo, lista, id_)
+** SIN_DEPTO
+** SIN_PROV;
 
-:Presionar botón "Crear Artículo" / "Guardar";
+  case ( Importar desde Excel o Descargar plantilla )
+    if (¿Qué opción eligió?) then ( Descargar plantilla )
+      :* botón "📄 Plantilla" (tk.Button)
+* diálogo de guardar archivo (filedialog.asksaveasfilename)
+* dialogo_importar
+** descargar_plantilla(parent)
+** TIPOS_EXCEL
+* importar (controlador)
+** ruta_plantilla()
+** copiar_plantilla(destino)
+** ErrorImportacion
+* plantilla_inventario_copytec.xlsx
+** hoja de productos con las columnas de importación;
+    else ( Importar Excel )
+      :* botón "📥 Importar Excel" (tk.Button)
+* diálogo de abrir archivo (filedialog.askopenfilename)
+* tree (ttk.Treeview con fila, código, estado y motivo)
+* btn_importar (tk.Button)
+* botón "Guardar lista de problemas (CSV)" y botón "Cancelar" (tk.Button)
+* DialogoResumen
+** analisis
+** id_usuario
+** importado
+* dialogo_importar
+** importar_excel(parent, id_usuario)
+* importar (controlador)
+** analizar(ruta)
+** leer_excel(ruta)
+** importar(analisis, id_usuario)
+** guardar_problemas_csv(ruta, analisis)
+** MAX_FILAS
+** ErrorImportacion
+* Resultado de analizar (dict)
+** archivo
+** hoja
+** filas
+** total
+** validas
+** errores
+** omitidas
+** departamentos_nuevos
+** proveedores_nuevos
+* Productos
+** codigo_barras
+** descripcion
+** existencia_actual
+* Movimientos_Inventario
+** tipo (ENTRADA)
+** motivo ("Inventario inicial");
+      :* dep_cb, prov_cb (ttk.Combobox)
+* tree (ttk.Treeview)
+* VistaProductos
+** _importar_excel()
+** _cargar_catalogos()
+** _refrescar_lista()
+* Sesion
+** usuario (id_usuario)
+* Departamentos
+** nombre (los nuevos se crean al importar)
+* Proveedores
+** nombre (los nuevos se crean al importar);
+    endif
 
-|Capa de Datos (Base de Datos)|
-:<b>[BD: SELECT]</b> Verificar unicidad de `codigoBarras` en tabla **Productos**;
+  case ( Eliminar producto )
+    if (¿Hay un producto seleccionado en la lista?) then (sí)
+      :* botón "🗑 Eliminar" (tk.Button)
+* tree (ttk.Treeview, fila seleccionada)
+* messagebox.askyesno "Eliminar producto"
+* VistaProductos
+** _eliminar()
+** _seleccionado()
+* Productos
+** id_producto
+** descripcion (columna 2 del tree);
+      if (¿Confirma eliminación?) then (sí)
+        :* tree (ttk.Treeview)
+* VistaProductos
+** _eliminar()
+** id_editando
+** _modo_nuevo()
+** _refrescar_lista()
+* productos (controlador)
+** eliminar(id_producto)
+* productos (modelo)
+** eliminar / desactivar(id_producto)
+* Productos
+** id_producto
+** activo (pasa a 0);
+      endif
+    else (no)
+      :* botón "🗑 Eliminar" (tk.Button)
+* tree (ttk.Treeview sin selección)
+* messagebox.showinfo "Eliminar"
+* VistaProductos
+** _eliminar()
+** _seleccionado();
+    endif
 
-if (¿Código de barras es único?) then (sí)
-  :<b>[BD: INSERT / UPDATE]</b> Guardar registro en tabla **Productos** (y **KitComponente**);
-  |Capa de Presentación (GUI)|
-  :Mostrar mensaje "Producto guardado con éxito" y limpiar formulario;
-else (no)
-  |Capa de Presentación (GUI)|
-  :Mostrar error "El Código de Barras ya existe en el sistema";
-endif
+  case ( Crear nuevo (+ Nuevo) o Modificar producto )
+    if (¿Es modificación?) then (sí)
+      :* botón "🔧 Modificar" (tk.Button) o doble clic en el tree
+* titulo_var ("MODIFICAR PRODUCTO")
+* v (diccionario de tk.StringVar)
+* boton_guardar (tk.Button "Guardar cambios")
+* VistaProductos
+** _modificar()
+** id_editando
+** _seleccionado()
+** _calculando
+* productos (modelo)
+** obtener(id_producto)
+* Productos
+** codigo_barras
+** descripcion
+** precio_costo
+** porcentaje_ganancia
+** precio_venta
+** precio_mayoreo
+** existencia_actual
+** stock_minimo
+** stock_maximo
+** tipo_venta
+** aplica_iva
+** utiliza_inventario
+** id_departamento
+** id_proveedor;
+    else (no)
+      :* botón "➕ Nuevo" (tk.Button)
+* titulo_var ("NUEVO PRODUCTO")
+* v["ganancia"] (tk.StringVar con "20.00")
+* boton_guardar (tk.Button "Crear artículo")
+* VistaProductos
+** _modo_nuevo()
+** id_editando (None)
+** _calculando
+* Productos
+** porcentaje_ganancia (20 por defecto)
+** tipo_venta (UNIDAD_PIEZA por defecto)
+** aplica_iva
+** utiliza_inventario;
+    endif
+
+    :* e_codigo (tk.Entry "Código de Barras")
+* e_descripcion (tk.Entry "Descripción")
+* v["codigo"], v["descripcion"] (tk.StringVar)
+* Productos
+** codigo_barras (único, máximo 50 caracteres)
+** descripcion (máximo 100 caracteres);
+    :* Radiobutton "Por Unidad/Pieza" y Radiobutton "A Granel" (tk.Radiobutton)
+* tipo_var (tk.StringVar)
+* productos (controlador)
+** UNIDAD ("UNIDAD_PIEZA")
+** GRANEL ("A_GRANEL")
+* Productos
+** tipo_venta;
+
+    partition "Cálculo Bidireccional de Precios" {
+      :* entries "Precio Costo", "%" de ganancia y "Precio Venta" (tk.Entry)
+* v["costo"], v["ganancia"], v["venta"] (tk.StringVar)
+* Productos
+** precio_costo
+** porcentaje_ganancia
+** precio_venta;
+      :* v["venta"] y v["ganancia"] (tk.StringVar con trace_add "write")
+* VistaProductos
+** _recalcular_venta()
+** _recalcular_ganancia()
+** _calculando
+** _a_float(texto)
+* productos (controlador)
+** calcular_precio_venta(costo, ganancia)
+** calcular_ganancia(costo, venta);
+      :* entry "Precio Mayoreo" (tk.Entry)
+* v["mayoreo"] (tk.StringVar)
+* Productos
+** precio_mayoreo (opcional, no mayor al precio_venta);
+    }
+
+    :* dep_cb (ttk.Combobox de departamentos)
+* prov_cb (ttk.Combobox de proveedores)
+* Checkbutton "El precio incluye IVA (16%)" (tk.Checkbutton)
+* iva_var (tk.BooleanVar)
+* VistaProductos
+** _deps
+** _provs
+** _id_combo(combo, lista)
+** SIN_DEPTO
+** SIN_PROV
+* Productos
+** id_departamento
+** id_proveedor
+** aplica_iva;
+
+    partition "Configuración de Inventario" {
+      if (¿El producto utiliza inventario?) then (sí)
+        :* Checkbutton "Este producto SI utiliza inventario." (tk.Checkbutton)
+* inv_var (tk.BooleanVar en True)
+* e_existencia, e_minimo, e_maximo (tk.Entry)
+* nota_existencia (tk.Label)
+* VistaProductos
+** _actualizar_estado_inventario()
+* Productos
+** utiliza_inventario (1);
+        if (¿Es producto nuevo?) then (sí)
+          :* e_existencia (tk.Entry "Hay ... en este momento.", habilitado)
+* e_minimo (tk.Entry "Mínimo")
+* e_maximo (tk.Entry "Máximo")
+* nota_existencia (tk.Label "se registra como inventario inicial")
+* v["existencia"], v["minimo"], v["maximo"] (tk.StringVar)
+* VistaProductos
+** id_editando (None)
+* Productos
+** existencia_actual
+** stock_minimo
+** stock_maximo;
+        else (no)
+          :* e_existencia (tk.Entry en estado "disabled")
+* e_minimo, e_maximo (tk.Entry habilitados)
+* nota_existencia (tk.Label "usa Inventario → Ajustes")
+* VistaProductos
+** id_editando
+** _actualizar_estado_inventario()
+* Productos
+** existencia_actual (solo lectura)
+** stock_minimo
+** stock_maximo;
+        endif
+      else (no)
+        :* e_existencia, e_minimo, e_maximo (tk.Entry en estado "disabled")
+* nota_existencia (tk.Label "Sin inventario ...")
+* inv_var (tk.BooleanVar en False)
+* VistaProductos
+** _actualizar_estado_inventario()
+* Productos
+** utiliza_inventario (0);
+      endif
+    }
+
+    :* boton_guardar (tk.Button "Crear artículo" o "Guardar cambios")
+* VistaProductos
+** _guardar()
+** _leer_formulario()
+** id_editando
+* Diccionario del formulario
+** codigo_barras
+** descripcion
+** tipo_venta
+** precio_costo
+** porcentaje_ganancia
+** precio_venta
+** precio_mayoreo
+** id_departamento
+** id_proveedor
+** aplica_iva
+** utiliza_inventario
+** existencia_actual
+** stock_minimo
+** stock_maximo;
+    :* (sin objetos visibles: la validación ocurre al presionar el botón)
+* productos (controlador)
+** validar(datos, editando)
+** ErrorProducto
+** _leer(texto, campo, parser, por_defecto)
+** KIT
+* dinero
+** parsear_monto(texto)
+** parsear_cantidad(texto)
+* Diccionario limpio
+** codigo_barras
+** descripcion
+** precio_costo
+** porcentaje_ganancia
+** precio_venta
+** precio_mayoreo
+** aplica_iva
+** utiliza_inventario
+** stock_minimo
+** stock_maximo
+** existencia_actual (solo si es nuevo);
+
+    if (¿Los datos cumplen las reglas y el código está disponible?) then (sí)
+      if (¿Es producto nuevo con inventario y existencia inicial mayor a 0?) then (sí)
+        :* VistaProductos
+** _guardar()
+** id_editando (None)
+* productos (controlador)
+** crear(datos, id_usuario)
+* productos (modelo)
+** obtener_por_codigo(codigo)
+** insertar(conn, d)
+* inventario (modelo)
+** registrar_movimiento(conn, id_producto, tipo, cantidad, saldo, motivo, id_usuario)
+* db.conexion
+** transaccion()
+* Productos
+** id_producto
+** existencia_actual
+* Movimientos_Inventario
+** tipo (ENTRADA)
+** cantidad
+** saldo_despues
+** motivo ("Inventario inicial")
+** id_usuario
+* Sesion
+** usuario (id_usuario);
+      else (no)
+        :* VistaProductos
+** _guardar()
+** id_editando
+* productos (controlador)
+** crear(datos, id_usuario) (alta sin inventario inicial)
+** actualizar(id_producto, datos)
+* productos (modelo)
+** obtener_por_codigo(codigo)
+** insertar(conn, d)
+** actualizar(id_producto, d)
+* Productos
+** id_producto
+** codigo_barras
+** descripcion;
+      endif
+      :* messagebox.showinfo "Producto guardado"
+* tree (ttk.Treeview)
+* v (diccionario de tk.StringVar, queda vacío)
+* VistaProductos
+** _modo_nuevo()
+** _refrescar_lista();
+    else (no)
+      if (¿Es alta nueva y el código pertenece a un producto eliminado previamente?) then (sí)
+        :* messagebox.askyesno "Producto eliminado anteriormente"
+* CodigoDesactivado (excepción)
+** producto (id_producto, descripcion, existencia_actual)
+* productos (controlador)
+** crear(datos, id_usuario)
+* productos (modelo)
+** obtener_por_codigo(codigo)
+* Productos
+** activo (0)
+** codigo_barras
+** existencia_actual;
+        if (¿Acepta reactivar?) then (sí)
+          :* messagebox.showinfo "Producto guardado"
+* tree (ttk.Treeview)
+* VistaProductos
+** _guardar()
+** _modo_nuevo()
+** _refrescar_lista()
+* productos (controlador)
+** reactivar(id_producto, datos)
+** validar(datos, editando=True)
+* productos (modelo)
+** actualizar(id_producto, d, reactivar=True)
+* Productos
+** id_producto
+** activo (vuelve a 1)
+** existencia_actual (se conserva);
+        endif
+      else (no)
+        :* messagebox.showwarning "Revisa los datos"
+* VistaProductos
+** _guardar()
+* productos (controlador)
+** ErrorProducto (mensaje del motivo)
+* sqlite3
+** IntegrityError (código duplicado)
+* Productos
+** codigo_barras (UNIQUE);
+      endif
+    endif
+
+  endswitch
+repeat while (¿Continúa en el módulo de Productos?) is (sí)
 
 stop
 @enduml

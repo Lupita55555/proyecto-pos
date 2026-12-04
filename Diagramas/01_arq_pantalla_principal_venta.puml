@@ -1,7 +1,6 @@
-@startuml 01_Arq_Pantalla_Principal_Venta
-title Arquitectura de Proceso: Pantalla Principal de Venta (F1)
+@startuml Proceso_Ventana_Principal_Y_Ventas_Clases
+title Ventana Principal y Pantalla de Ventas (Nivel Detalle - Clases, objetos y atributos)
 
-skinparam swimlaneWidth 300
 skinparam activity {
   BackgroundColor #F8FAFC
   BorderColor #334155
@@ -9,63 +8,660 @@ skinparam activity {
   FontSize 11
 }
 
-|#E2E8F0|Capa de Presentación (GUI)|
-|#F1F5F9|Capa de Negocio (Clases y Objetos)|
-|#FEF3C7|Capa de Datos (Base de Datos)|
-
-|Capa de Presentación (GUI)|
 start
-:Cajero selecciona pestaña de Venta (Ticket 1 / Ticket 2);
+:* usuario_cb (ttk.Combobox)
+* pass_entry (tk.Entry)
+* usuario_var (tk.StringVar)
+* VentanaLogin
+** usuario_var
+** pass_entry
+* auth
+** user_login
+** contraseña (comparada con contrasenia_hash)
+* Usuarios
+** id_usuario
+** nombre_real
+** user_login
+** contrasenia_hash
+** rol_sistema
+** activo
+* Turnos
+** id_usuario
+** id_caja
+** fondo_caja
+** estado
+* Sesion
+** usuario
+** caja
+** turno
+** carritos
+** ticket_activo
+** ultima_venta
+** es_admin
+* VentanaPrincipal
+** root
+** botones
+** clave_actual
+** vista
+** volver_al_login;
+:* contenido (tk.Frame)
+* botones["ventas"] (tk.Button "F1 Ventas")
+* VentanaPrincipal
+** contenido
+** botones
+** clave_actual
+** vista
+* VistaVentas
+** carrito
+** titulo_var
+** codigo_var
+** entry
+** tree
+** tab_bar
+** total_var
+** contador_var
+** msg_lbl
+** btn_pend
+* Sesion
+** carritos
+** ticket_activo
+* Carrito
+** nombre
+** numero
+** lineas
+** notas;
+
+fork
+  :* (sin objetos visibles: se ejecuta en segundo plano con root.after de 3000 ms)
+* VentanaPrincipal
+** root
+* respaldo
+** respaldo_si_toca()
+** fecha de la última copia
+** antigüedad máxima de 24 horas;
+fork again
+  if (¿Existen turnos abiertos de otros usuarios en esta caja?) then (sí)
+    :* messagebox.showwarning (ventana de aviso)
+* VentanaPrincipal
+** root
+** _avisar_turnos_ajenos()
+* turnos (controlador)
+** turnos_ajenos_abiertos(usuario, caja)
+* Turnos
+** nombre_real
+** fecha_inicio
+** estado
+** id_caja
+** id_usuario
+* Sesion
+** usuario
+** caja
+** es_admin;
+  endif
+end fork
 
 repeat
-  :Ingresar o escanear `codigoBarras`;
+  switch (¿Qué acción realiza el usuario en la Ventana Principal?)
 
-  |Capa de Negocio (Clases y Objetos)|
-  :Invocar `VentaController.buscarProducto(codigoBarras)`;
+  case ( Navegar a otro módulo (Barra superior o F1 / F2 / F3) )
+    if (¿El módulo requiere rol Administrador y el usuario no lo es?) then (sí)
+      :* botones[clave] (tk.Button de la barra superior)
+* messagebox.showwarning "Acceso restringido"
+* VentanaPrincipal
+** MODULOS (clave, texto, atajo, solo administrador)
+** mostrar(clave)
+* Sesion
+** es_admin;
+    else (no)
+      :* botones[clave] (tk.Button de la barra superior)
+* contenido (tk.Frame)
+* VentanaPrincipal
+** clave_actual
+** vista
+** contenido
+** botones
+** MODULOS
+* VistaVentas, VistaProductos, VistaInventario, VistaCompras, VistaCorte, VistaHistorial, VistaReportes
+** master (contenido)
+** pack(fill="both", expand=True);
+    endif
 
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: SELECT]</b> Consultar tabla **Productos**\n(`precioVenta`, `existencia`, `gravaIVA`);
+  case ( Abrir menú "Cuenta" )
+    switch (Opción de cuenta seleccionada)
+    case ( Configurar impresora )
+      :* cb (ttk.Combobox de impresoras)
+* papel (tk.StringVar con radio 58 mm / 80 mm)
+* botones Guardar, Prueba y Cancelar (tk.Button)
+* DialogoImpresora
+** cb
+** papel
+** resultado
+* impresion
+** leer_config()
+** guardar_config(impresora, papel)
+** listar_impresoras()
+** texto_prueba()
+** PAPELES
+** SIN_ELEGIR
+** ARCHIVO_CONFIG (impresora.json);
+    case ( Cambiar mi contraseña )
+      :* campos de contraseña actual, nueva y confirmación (tk.Entry)
+* VentanaPrincipal
+** root
+** cambiar_mi_contrasena()
+* dialogos_usuarios
+** cambiar_mi_password(root)
+* Sesion
+** usuario
+* Usuarios
+** id_usuario
+** contrasenia_hash;
+    case ( Gestión de Usuarios (Solo Admin) )
+      :* opción "Usuarios" del menú Cuenta (tk.Menu)
+* VentanaPrincipal
+** mostrar("usuarios")
+** MODULOS
+* VistaUsuarios
+** master (contenido)
+* Usuarios
+** id_usuario
+** nombre_real
+** user_login
+** contrasenia_hash
+** rol_sistema
+** activo
+* Sesion
+** es_admin;
+    case ( Gestión de Respaldos (Solo Admin) )
+      :* opción "Respaldos" del menú Cuenta (tk.Menu)
+* VentanaPrincipal
+** mostrar("respaldos")
+** MODULOS
+* VistaRespaldos
+** master (contenido)
+** ventana (VentanaPrincipal)
+* respaldo
+** respaldo_automatico(motivo, forzar)
+* Sesion
+** es_admin;
+    case ( Turnos abiertos (Solo Admin) )
+      :* opción "Turnos abiertos" del menú Cuenta (tk.Menu)
+* tree (ttk.Treeview con cajero, inicio y fondo)
+* vacio_lbl (tk.Label)
+* DialogoTurnosAbiertos
+** tree
+** vacio_lbl
+** _turnos
+** _usuario
+** _caja
+** _cerrar
+* DialogoCierre
+** monto_var
+** entry
+** error_lbl
+** resultado
+* turnos (controlador)
+** turnos_ajenos_abiertos(usuario, caja)
+** cerrar_turno(id_turno, declarado, usuario)
+* Turnos
+** id_turno
+** nombre_real
+** fecha_inicio
+** fondo_caja
+** estado
+* Sesion
+** usuario
+** caja
+** es_admin;
+    endswitch
 
-  |Capa de Negocio (Clases y Objetos)|
-  if (¿Producto existe y tiene stock?) then (sí)
-    :Instanciar **Ticket** y **DetalleTicket**;
-    :Ejecutar `Ticket.agregarItem(Producto, cant)`\ny `DetalleTicket.calcularSubtotal()`;
+  case ( Operar en Pantalla de Ventas (F1) )
+    switch (Acción dentro de Ventas)
+    case ( Escanear o escribir código (ENTER) )
+      :* entry (tk.Entry de código)
+* codigo_var (tk.StringVar)
+* botón "ENTER – Agregar Producto" (tk.Button)
+* VistaVentas
+** codigo_var
+** carrito
+** _agregar()
+* venta (controlador)
+** parsear_entrada(texto)
+** buscar_producto(codigo)
+** ErrorVenta
+* Productos
+** codigo_barras
+** activo;
+      if (¿Existe y tiene existencias suficientes?) then (sí)
+        if (¿Es producto a granel?) then (sí)
+          :* DialogoCantidad (ventana emergente)
+* entry (tk.Entry de cantidad)
+* DialogoCantidad
+** entry
+** granel
+** resultado
+* dialogos_venta
+** pedir_cantidad(master, descripcion, inicial, granel)
+* Productos
+** tipo_venta (A_GRANEL)
+** descripcion
+* venta (controlador)
+** GRANEL;
+        endif
+        :* tree (ttk.Treeview de partidas)
+* total_var (tk.StringVar)
+* contador_var (tk.StringVar)
+* msg_lbl (tk.Label)
+* VistaVentas
+** carrito
+** _agregar_producto(producto, cantidad)
+** _refrescar_tabla()
+* venta (controlador)
+** agregar_producto(carrito, producto, cantidad)
+** PERMITIR_VENTA_SIN_STOCK
+* Carrito
+** lineas
+** total
+** cantidad_total
+* Línea del carrito (dict)
+** id_producto
+** codigo_barras
+** descripcion
+** tipo_venta
+** precio_venta
+** precio_mayoreo
+** precio_costo
+** aplica_iva
+** utiliza_inventario
+** existencia
+** cantidad
+** mayoreo
+** precio_unitario
+** importe;
+      else (no)
+        :* msg_lbl (tk.Label de mensajes en rojo)
+* codigo_var (tk.StringVar)
+* VistaVentas
+** _mensaje(texto, error)
+* venta (controlador)
+** ErrorVenta (mensaje)
+* Productos
+** activo
+** existencia_actual;
+      endif
 
-    |Capa de Presentación (GUI)|
-    :Actualizar Grid de venta, stock y Display Total azul;
-  else (no)
-    :Mostrar alerta ("Sin stock" o "Producto no registrado");
-  endif
-repeat while (¿Desea ingresar más productos?) is (sí)
+    case ( Buscar producto en catálogo (F10) )
+      :* botón "F10 Buscar" (tk.Button)
+* entry (tk.Entry de búsqueda)
+* tree (ttk.Treeview con código, descripción, precio y existencia)
+* DialogoBuscar
+** var
+** entry
+** tree
+** resultado
+* dialogos_venta
+** buscar_producto(master, texto)
+* productos (modelo)
+** buscar(texto)
+** obtener(id_producto)
+* Productos
+** id_producto
+** codigo_barras
+** descripcion
+** precio_venta
+** existencia_actual
+** utiliza_inventario
+* VistaVentas
+** _buscar()
+** _agregar_producto(producto, cantidad);
 
-|Capa de Presentación (GUI)|
-switch (Acción seleccionada en la pantalla de Venta)
-case ( Presionar F12 )
-  :Abrir **VentanaModalCobro**;
-  stop
-case ( Presionar F6 )
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `Ticket.pausarTicket()` (`estado = 'Pendiente'`);
-  |Capa de Presentación (GUI)|
-  :Liberar pantalla para nuevo Ticket;
-  stop
-case ( Presionar F7 / F8 )
-  |Capa de Negocio (Clases y Objetos)|
-  :Instanciar **MovimientoInventario** / **Movimientos_Caja**;
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: INSERT]</b> Guardar flujo manual en **Movimientos_Caja**;
-  stop
-case ( Presionar F11 )
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `DetalleTicket.aplicarDescuentoMayoreo()`;
-  |Capa de Presentación (GUI)|
-  :Actualizar precio unitario y Total en el Grid;
-case ( Presionar Eliminar )
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `Ticket.eliminarItem(idItem)`;
-  |Capa de Presentación (GUI)|
-  :Quitar línea del Grid y recalcular Total;
-endswitch
+    case ( Agregar artículo común (Ctrl+P) )
+      :* botón "CTRL+P Art. Común" (tk.Button)
+* e_desc, e_precio, e_cant (tk.Entry)
+* DialogoArticuloComun
+** e_desc
+** e_precio
+** e_cant
+** resultado (descripcion, precio, cantidad)
+* venta (controlador)
+** agregar_articulo_comun(carrito, descripcion, precio, cantidad)
+* Línea del carrito (dict)
+** id_producto (None)
+** descripcion
+** precio_venta
+** precio_costo (0)
+** utiliza_inventario (False)
+** cantidad
+** importe
+* Carrito
+** lineas;
+
+    case ( Editar partida (Cantidad / F11 Mayoreo / Eliminar) )
+      :* tree (ttk.Treeview de partidas, selección)
+* botón "F5 Cambiar" y botón "Eliminar" (tk.Button)
+* botón "F11 Mayoreo" (tk.Button)
+* DialogoCantidad
+** entry
+** granel
+** resultado
+* VistaVentas
+** _cambiar_cantidad()
+** _sumar(delta)
+** _eliminar()
+** _mayoreo()
+** _indice_seleccionado()
+* venta (controlador)
+** cambiar_cantidad(carrito, indice, cantidad)
+** alternar_mayoreo(carrito, indice)
+** quitar(carrito, indice)
+** UNIDAD
+* Línea del carrito (dict)
+** cantidad
+** mayoreo
+** precio_mayoreo
+** precio_venta
+** tipo_venta
+** existencia;
+      :* total_var (tk.StringVar)
+* contador_var (tk.StringVar)
+* tree (ttk.Treeview)
+* VistaVentas
+** _refrescar_tabla(seleccionar)
+* venta (controlador)
+** _recalcular(linea)
+* Línea del carrito (dict)
+** precio_unitario
+** importe
+** cantidad
+* Carrito
+** total
+** cantidad_total;
+
+    case ( Gestionar pestañas de tickets (+ / F5 / ✕) )
+      :* tab_bar (tk.Frame de pestañas)
+* botón ＋ y botón ✕ de cada pestaña (tk.Label)
+* titulo_var (tk.StringVar)
+* DialogoReferencia (ventana para el nombre, tecla F5)
+** var
+** entry
+** resultado
+* VistaVentas
+** _nuevo_ticket()
+** _cerrar_ticket(indice)
+** _cambiar_ticket(indice)
+** _cambiar_nombre()
+** _dibujar_pestanas()
+* Sesion
+** carritos
+** ticket_activo
+* Carrito
+** nombre
+** numero
+** lineas
+** vacio
+** total
+** cantidad_total
+* venta (controlador)
+** nuevo_ticket(carritos)
+** cerrar_ticket(carritos, indice)
+** renombrar_ticket(carrito, nombre)
+** MAX_TICKETS
+** MAX_NOMBRE_TICKET;
+
+    case ( Pausar (F6) o Retomar venta pendiente )
+      :* botón "F6 Pendiente" (tk.Button)
+* btn_pend "Pendientes (N)" (tk.Button)
+* DialogoReferencia
+** var
+** entry
+** resultado
+* DialogoPendientes
+** tree
+** detalle
+** vacio_lbl
+** resultado
+* VistaVentas
+** _pausar()
+** _ver_pendientes()
+** _actualizar_pendientes()
+* pendientes (controlador)
+** pausar(carrito, id_usuario, id_turno, referencia)
+** retomar(id_pendiente, carrito)
+** listar()
+** contar()
+** MAX_PENDIENTES
+** MAX_REFERENCIA
+* Carrito
+** nombre
+** notas
+** lineas
+* Ticket_Pendiente
+** id_pendiente
+** fecha_hora
+** id_usuario
+** id_turno
+** nombre_ticket
+** referencia
+** notas
+* Detalle_Pendiente
+** id_producto
+** descripcion
+** cantidad
+** precio_unitario
+** importe
+** mayoreo
+* Sesion
+** usuario
+** turno
+** carritos;
+
+    case ( Entrada o Salida de efectivo (F7 / F8) )
+      :* botón "F7 Entradas" y botón "F8 Salidas" (tk.Button)
+* monto_entry (tk.Entry)
+* monto_var y concepto_var (tk.StringVar)
+* error_lbl (tk.Label)
+* DialogoMovimiento
+** monto_var
+** concepto_var
+** monto_entry
+** error_lbl
+** resultado (monto, concepto)
+* efectivo (controlador)
+** registrar(tipo, monto, concepto, usuario, turno)
+** ENTRADA
+** SALIDA
+** MAX_CONCEPTO
+* Movimientos_Efectivo
+** id_turno
+** fecha_hora
+** tipo
+** monto
+** concepto
+** id_usuario
+* Sesion
+** usuario
+** turno;
+
+    case ( Reimprimir último ticket )
+      :* botón "Reimprimir Último Ticket" (tk.Button)
+* caja de texto del ticket (tk.Text)
+* botones Imprimir, Impresora y Cerrar (tk.Button)
+* estado (tk.Label)
+* DialogoTicket
+** texto
+** folio
+** copia
+** estado
+* Sesion
+** ultima_venta (folio, total, pago_con, cambio)
+* ticket (controlador)
+** texto_ticket(folio, ancho, copia)
+* impresion
+** imprimir_ticket(folio, copia)
+** leer_config() (impresora, papel, ancho);
+
+    case ( Cobrar venta (F12) )
+      if (¿El ticket tiene productos?) then (sí)
+        :* botón "F12 Cobrar" (tk.Button)
+* VentanaCobro
+** carrito
+** total
+** notas
+** metodo (EFECTIVO, TARJETA, MIXTO, TRANSFERENCIA)
+** v_pago, v_ef, v_tj, v_tr
+** cambio_var
+** entry_pago
+** resultado
+* venta (controlador)
+** calcular_cobro(total, efectivo, tarjeta, transferencia)
+** cobrar(carrito, efectivo, tarjeta, transferencia, id_usuario, id_turno, notas)
+** IVA_TASA
+* Ticket
+** folio
+** nombre_ticket
+** fecha_hora
+** id_usuario
+** id_turno
+** subtotal
+** iva
+** total
+** pago_con
+** cambio
+** estado
+** notas
+* Detalle_Ticket
+** id_producto
+** descripcion
+** precio_unitario
+** precio_costo
+** cantidad
+** importe
+** aplica_iva
+* Pagos_Ticket
+** metodo
+** monto
+* Movimientos_Inventario
+** tipo (VENTA)
+** cantidad
+** saldo_despues
+* Sesion
+** usuario
+** turno
+** ultima_venta
+* impresion
+** imprimir_ticket(folio)
+** leer_config();
+        :* tree (ttk.Treeview de partidas)
+* tab_bar (tk.Frame de pestañas)
+* total_var, contador_var (tk.StringVar)
+* ult_vars (total, pago, cambio)
+* VistaVentas
+** _cobrar()
+** _cambiar_ticket(indice)
+** _mostrar_ultima_venta()
+* Carrito
+** lineas
+** notas
+** vaciar()
+* Sesion
+** carritos
+** ticket_activo
+** ultima_venta
+* venta (controlador)
+** cerrar_ticket(carritos, indice);
+      else (no)
+        :* msg_lbl (tk.Label de mensajes en rojo)
+* VistaVentas
+** _mensaje(texto, error)
+* Carrito
+** vacio;
+      endif
+    endswitch
+
+  case ( Cerrar turno )
+    if (¿Hay tickets con productos sin cobrar?) then (sí)
+      :* botón "🔒 Cerrar turno" (tk.Button)
+* messagebox.askyesno "Tickets sin cobrar"
+* VentanaPrincipal
+** cerrar_turno()
+* Sesion
+** carritos
+* Carrito
+** vacio
+** nombre;
+    endif
+    :* entry (tk.Entry del monto declarado)
+* error_lbl (tk.Label)
+* DialogoCierre
+** monto_var
+** entry
+** error_lbl
+** _turno
+** resultado
+* Turnos
+** id_turno
+** fecha_inicio
+** fondo_caja
+* Sesion
+** turno
+** usuario;
+    if (¿Confirmó el cierre?) then (sí)
+      :* messagebox.showinfo "Turno cerrado"
+* turnos (controlador)
+** cerrar_turno(id_turno, declarado, usuario)
+** calcular_esperado(conn, turno)
+** puede_cerrar(usuario, turno)
+* Turnos
+** estado
+** fecha_fin
+** efectivo_declarado
+** efectivo_esperado
+** diferencia
+** cerrado_por
+* pendientes (modelo)
+** eliminar_de_turno(conn, id_turno)
+* Sesion
+** es_admin
+** usuario
+** turno;
+      :* messagebox.showwarning "Respaldo" (solo si hay aviso)
+* VentanaPrincipal
+** volver_al_login
+** root.quit()
+* respaldo
+** respaldo_automatico("cierre_turno", forzar=True)
+* auth
+** cerrar_sesion()
+* main.py
+** app.desmontar()
+** ciclo de login;
+      stop
+    endif
+
+  case ( Salir del sistema )
+    if (¿Confirma salir al inicio de sesión sin cerrar turno?) then (sí)
+      :* botón "Salir" (tk.Button)
+* messagebox.askyesno "Salir"
+* VentanaPrincipal
+** salir()
+** volver_al_login
+** root.quit()
+* respaldo
+** respaldo_automatico("salida")
+* auth
+** cerrar_sesion()
+* Sesion
+** usuario
+** turno
+** carritos
+* main.py
+** app.desmontar()
+** ciclo de login;
+      stop
+    endif
+
+  endswitch
+repeat while (¿Sesión activa?) is (sí)
 
 stop
 @enduml

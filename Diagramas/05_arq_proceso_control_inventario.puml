@@ -1,7 +1,6 @@
-@startuml 05_Arq_Proceso_Control_Inventario
-title Arquitectura de Proceso: Control General e Ingreso de Inventario (F3)
+@startuml Proceso_General_Control_Inventario_Clases
+title Proceso General de Control e Ingreso de Inventario (Nivel Detalle - Clases, objetos y atributos)
 
-skinparam swimlaneWidth 300
 skinparam activity {
   BackgroundColor #F8FAFC
   BorderColor #334155
@@ -9,49 +8,438 @@ skinparam activity {
   FontSize 11
 }
 
-|#E2E8F0|Capa de Presentación (GUI)|
-|#F1F5F9|Capa de Negocio (Clases y Objetos)|
-|#FEF3C7|Capa de Datos (Base de Datos)|
-
-|Capa de Presentación (GUI)|
 start
-:Usuario ingresa al apartado "Inventario" (F3);
+:* botón "F3 Inventario" de la barra superior (tk.Button) o tecla F3
+* VentanaPrincipal
+** MODULOS (clave, texto, atajo, solo administrador)
+** mostrar("inventario")
+** clave_actual
+** vista
+** contenido
+* VistaInventario (vistas/inventario.py)
+** master (contenido)
+** botones
+** _fg_normal
+** pantalla
+** clave_actual
+** contenido
+* Sesion
+** es_admin;
 
-split
-  :Seleccionar "+ Agregar";
-  :Escanear `codigoBarras` e ingresar unidades de entrada;
-  |Capa de Negocio (Clases y Objetos)|
-  :Instanciar **CompraMercancia** -> `registrarEntrada()`;
-  :Ejecutar `Producto.actualizarStock(+cantidad)`;
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: INSERT]</b> Registrar entrada en **CompraMercancia**;
-  :<b>[BD: UPDATE]</b> Sumar `existencia` en tabla **Productos**;
+if (¿El usuario es Administrador?) then (sí)
+  :* barra de secciones (tk.Frame con 6 tk.Button)
+* contenido (tk.Frame donde se muestra la pantalla)
+* VistaInventario
+** botones (agregar, ajustes, bajos, reporte, movimientos, kardex)
+** SECCIONES (clave, texto, solo administrador, pantalla)
+** mostrar(clave)
+** primera sección = "agregar"
+* PantallaAgregar
+** master (contenido)
+* Sesion
+** es_admin (True);
+else (no - Cajero)
+  :* botones de Agregar, Reporte de Inventario, Reporte de Movimientos y Kardex (tk.Button con texto gris)
+* messagebox.showwarning "Acceso restringido" (si pulsa una sección bloqueada)
+* contenido (tk.Frame donde se muestra la pantalla)
+* VistaInventario
+** botones
+** _fg_normal (gris si está bloqueada)
+** SECCIONES
+** mostrar(clave)
+** primera sección = "ajustes"
+* PantallaAjustes
+** master (contenido)
+* Sesion
+** es_admin (False);
+endif
 
-split again
-  :Seleccionar "Productos bajos en Inventario";
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `Producto.verificarAlertaStock()`;
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: SELECT]</b> Consultar **Productos** donde `existenciaActual <= stockMinimo`;
-  |Capa de Presentación (GUI)|
-  :Desplegar listado de alerta para reabastecimiento;
+repeat
+  switch (¿Qué sección del módulo selecciona?)
 
-split again
-  :Seleccionar "Reportes / Kardex";
-  if (¿Tipo de consulta?) then (Reporte Global)
-    |Capa de Negocio (Clases y Objetos)|
-    :Invocar `CatalogoProductosController.obtenerReporteRotacion()`;
-    |Capa de Datos (Base de Datos)|
-    :<b>[BD: SELECT]</b> Consolidar existencias y costos desde **Productos**;
-    |Capa de Presentación (GUI)|
-    :Mostrar informe con DTO **ReporteRotacion**;
-  else (Kardex / Movimientos)
-    |Capa de Datos (Base de Datos)|
-    :<b>[BD: SELECT]</b> Consultar historial en **MovimientoInventario** y **Kardex_Turnos**;
-    |Capa de Presentación (GUI)|
-    :Desplegar bitácora filtrada por fechas y usuarios;
-  endif
-end split
+  case ( Agregar mercancía (Solo Admin) )
+    :* entry (tk.Entry "Código del Producto", tecla ENTER)
+* codigo_var (tk.StringVar)
+* botón "Buscar por nombre…" (tk.Button)
+* msg_lbl (tk.Label de mensajes)
+* _BasePantalla
+** top
+** producto
+** existencia
+** _cargar_codigo()
+** _buscar_lista()
+** _mostrar_producto(producto)
+* inventario (controlador)
+** buscar_producto(codigo, exigir_inventario)
+** validar_para_inventario(producto)
+** ErrorInventario
+* DialogoBuscar (dialogos_venta.buscar_producto)
+** var
+** entry
+** tree
+** resultado
+* productos (modelo)
+** obtener_por_codigo(codigo)
+** obtener(id_producto)
+* Productos
+** id_producto
+** codigo_barras
+** descripcion
+** activo
+** utiliza_inventario;
+    if (¿Producto válido y maneja inventario?) then (sí)
+      :* panel (tk.Frame del producto)
+* info_desc (tk.Label con la descripción)
+* info_datos (tk.Label con código, existencia, mínimo y máximo)
+* PantallaAgregar
+** TITULO ("AGREGAR INVENTARIO")
+** _refrescar_info() (lee la existencia fresca de la base)
+** existencia
+* productos (modelo)
+** obtener(id_producto)
+* Productos
+** descripcion
+** codigo_barras
+** existencia_actual
+** stock_minimo
+** stock_maximo
+* inventario (controlador)
+** fmt(x);
+      :* e_cant (tk.Entry "Cantidad que entra")
+* e_nota (tk.Entry "Nota (opcional)")
+* cant_var, nota_var, prev_var (tk.StringVar)
+* PantallaAgregar
+** _previsualizar() (muestra "Quedará en")
+** _al_cargar()
+** existencia
+* _a_float(texto)
+* inventario (controlador)
+** fmt(x);
+      :* botón "➕ Agregar al inventario" (tk.Button) o tecla ENTER
+* PantallaAgregar
+** _guardar()
+** producto (id_producto)
+* inventario (controlador)
+** agregar_entrada(id_producto, texto_cantidad, nota, id_usuario)
+** _producto_vigente(conn, id_producto)
+** _cantidad(texto, tipo_venta, permitir_cero)
+** ErrorInventario
+* db.conexion
+** transaccion()
+* kardex (modelo)
+** leer_producto(conn, id_producto)
+** sumar_existencia(conn, id_producto, delta)
+* inventario (modelo)
+** registrar_movimiento(conn, id_producto, tipo, cantidad, saldo, motivo, id_usuario)
+* Productos
+** existencia_actual (se suma la cantidad)
+** tipo_venta
+* Movimientos_Inventario
+** id_producto
+** tipo (ENTRADA)
+** cantidad
+** saldo_despues
+** motivo (la nota o "Entrada de mercancía")
+** id_usuario
+** fecha_hora
+* Sesion
+** usuario (id_usuario)
+* msg_lbl (tk.Label de mensajes en verde)
+* PantallaAgregar
+** _mensaje(texto, error)
+** _limpiar();
+    else (no)
+      :* msg_lbl (tk.Label de mensajes en rojo)
+* codigo_var (tk.StringVar, se vacía)
+* entry (tk.Entry de código)
+* _BasePantalla
+** _mensaje(texto, error=True)
+** _cargar_codigo()
+* inventario (controlador)
+** buscar_producto(codigo, exigir_inventario)
+** validar_para_inventario(producto)
+** ErrorInventario (producto no registrado, o servicio que no usa inventario)
+* Productos
+** activo
+** utiliza_inventario;
+    endif
+
+  case ( Ajustes de inventario )
+    :* botón de la sección "✏ Ajustes" (tk.Button)
+* Radiobutton de tipo de ajuste, e_cant, cb_motivo y botón "✏ Aplicar ajuste" (ver diagrama 04)
+* PantallaAjustes
+** TITULO ("AJUSTAR INVENTARIO")
+** modo_var
+** cant_var
+** motivo_var
+** prev_var
+** etq_var
+** ETIQUETAS
+** _cambio_modo()
+** _previsualizar()
+** _aplicar()
+* inventario (controlador)
+** MODO_SALIDA
+** MODO_ENTRADA
+** MODO_CONTEO
+** MOTIVOS_AJUSTE
+** previsualizar_ajuste(id_producto, modo, texto_cantidad, motivo)
+** aplicar_ajuste(id_producto, modo, texto_cantidad, motivo, id_usuario, autorizado_por)
+** autorizar_admin(login, password)
+* DialogoAutorizacion
+** usuario_var
+** entry
+** resultado
+* Sesion
+** es_admin
+** usuario (id_usuario)
+* Movimientos_Inventario
+** tipo (AJUSTE_ENTRADA o AJUSTE_SALIDA)
+** motivo ("(conteo físico)" y "[autorizó: login]");
+
+  case ( Productos bajos en Inventario )
+    :* botón de la sección "🔴 Productos bajos en Inventario" (tk.Button)
+* botón "🔄 Actualizar" (tk.Button)
+* tree (ttk.Treeview con tag "alerta" en rojo)
+* PantallaBajos (hereda de _ReporteBase)
+** TITULO
+** ARCHIVO ("productos_bajos")
+** COLUMNAS (codigo, descripcion, departamento, proveedor, existencia, minimo, maximo, sugerido)
+** _construir_filtros(marco)
+** _cargar()
+* _ReporteBase
+** top
+** _export
+** filtros
+** tree
+** actualizar()
+* inventario (controlador)
+** productos_bajos()
+* kardex (modelo)
+** productos_bajos()
+* Productos
+** codigo_barras
+** descripcion
+** existencia_actual
+** stock_minimo
+** stock_maximo
+** activo
+** utiliza_inventario
+* Departamentos
+** nombre
+* Proveedores
+** nombre;
+    :* tree (ttk.Treeview)
+* resumen_var (tk.StringVar con el resumen de reabastecimiento)
+* PantallaBajos
+** _cargar() (agotado = existencia menor o igual a 0)
+** agotados
+* _ReporteBase
+** actualizar()
+** resumen_var
+* _guion(x)
+* inventario (controlador)
+** productos_bajos() (calcula sugerido = stock_maximo - existencia_actual)
+** fmt(x)
+* Productos
+** existencia_actual
+** stock_minimo
+** stock_maximo;
+    if (¿Exporta reporte?) then (sí)
+      :* botón "📥 Exportar a Excel (CSV)" (tk.Button)
+* diálogo de guardar archivo (filedialog.asksaveasfilename)
+* messagebox.showinfo "Exportar"
+* _ReporteBase
+** _exportar()
+** _export (filas exportables)
+** COLUMNAS
+** ARCHIVO ("productos_bajos")
+* exportar (controlador)
+** guardar_csv(ruta, encabezados, filas);
+    endif
+
+  case ( Reporte de Inventario (Solo Admin) )
+    :* Entry "Buscar" (tk.Entry)
+* dep_cb (ttk.Combobox "Departamento", con "Todos")
+* texto_var (tk.StringVar con trace_add "write")
+* PantallaInventario (hereda de _ReporteBase)
+** TITULO
+** ARCHIVO ("reporte_inventario")
+** COLUMNAS
+** texto_var
+** dep_cb
+** _deps
+** _construir_filtros(marco)
+* inventario (controlador)
+** departamentos()
+* catalogos (modelo)
+** listar("departamentos")
+* Departamentos
+** id
+** nombre;
+    :* tree (ttk.Treeview con tag "alerta" para agotados)
+* resumen_var (tk.StringVar con totales y valorización)
+* PantallaInventario
+** _cargar()
+* _ReporteBase
+** actualizar()
+** resumen_var
+* inventario (controlador)
+** reporte_inventario(texto, id_departamento)
+** fmt(x)
+* kardex (modelo)
+** listar_inventario(texto, id_departamento)
+** _patron(texto)
+* dinero
+** formato(x)
+* Productos
+** codigo_barras
+** descripcion
+** existencia_actual
+** precio_costo
+** precio_venta
+* Totales (dict)
+** productos
+** unidades
+** valor_costo (existencia x precio_costo)
+** valor_venta (existencia x precio_venta);
+    if (¿Exporta reporte?) then (sí)
+      :* botón "📥 Exportar a Excel (CSV)" (tk.Button)
+* diálogo de guardar archivo (filedialog.asksaveasfilename)
+* messagebox.showinfo "Exportar"
+* _ReporteBase
+** _exportar()
+** _export
+** COLUMNAS
+** ARCHIVO ("reporte_inventario")
+* exportar (controlador)
+** guardar_csv(ruta, encabezados, filas);
+    endif
+
+  case ( Reporte de Movimientos (Solo Admin) )
+    :* Entry "Desde" y Entry "Hasta" (tk.Entry en formato día/mes/año)
+* tipo_cb (ttk.Combobox "Tipo")
+* Entry "Producto" (tk.Entry)
+* botón "🔍 Buscar" (tk.Button)
+* botones de atajos "Hoy", "Últimos 7 días" y "Últimos 30 días" (tk.Button)
+* PantallaMovimientos (hereda de _ReporteBase)
+** TITULO
+** ARCHIVO ("movimientos_inventario")
+** COLUMNAS
+** TIPOS
+** desde_var
+** hasta_var
+** texto_var
+** tipo_cb
+** _construir_filtros(marco)
+** _rango(dias)
+* inventario (controlador)
+** hoy_txt()
+** NOMBRE_TIPO;
+    :* tree (ttk.Treeview, movimientos de salida con tag "alerta")
+* resumen_var (tk.StringVar con el número de movimientos)
+* PantallaMovimientos
+** _cargar()
+* _ReporteBase
+** actualizar()
+* inventario (controlador)
+** reporte_movimientos(desde_txt, hasta_txt, tipo, texto, limite)
+** parsear_fecha(texto)
+** ENTRADAS
+** NOMBRE_TIPO
+** fecha_corta(texto)
+* kardex (modelo)
+** movimientos(desde_iso, hasta_iso, tipo, texto, limite)
+* Movimientos_Inventario
+** fecha_hora
+** tipo
+** cantidad
+** saldo_despues
+** motivo
+** id_usuario
+** folio_ticket
+* Productos
+** codigo_barras
+** descripcion
+* Usuarios
+** nombre_real;
+    if (¿Exporta reporte?) then (sí)
+      :* botón "📥 Exportar a Excel (CSV)" (tk.Button)
+* diálogo de guardar archivo (filedialog.asksaveasfilename)
+* messagebox.showinfo "Exportar"
+* _ReporteBase
+** _exportar()
+** _export
+** COLUMNAS
+** ARCHIVO ("movimientos_inventario")
+* exportar (controlador)
+** guardar_csv(ruta, encabezados, filas);
+    endif
+
+  case ( Kardex de Inventario (Solo Admin) )
+    :* entry (tk.Entry "Código del Producto", tecla ENTER)
+* codigo_var (tk.StringVar)
+* botón "Buscar por nombre…" (tk.Button)
+* info_var (tk.StringVar con el producto elegido)
+* PantallaKardex (hereda de _ReporteBase)
+** TITULO
+** ARCHIVO ("kardex")
+** COLUMNAS
+** producto
+** _construir_filtros(marco)
+** _por_codigo()
+** _por_lista()
+** _mostrar()
+* inventario (controlador)
+** buscar_producto(codigo, exigir_inventario=False)
+* DialogoBuscar (dialogos_venta.buscar_producto)
+** var
+** entry
+** tree
+** resultado
+* Productos
+** id_producto
+** codigo_barras
+** descripcion
+** existencia_actual;
+    :* tree (ttk.Treeview con fecha, concepto, entrada, salida, saldo, usuario y ticket)
+* resumen_var (tk.StringVar con el número de movimientos)
+* PantallaKardex
+** _cargar()
+** producto
+* _ReporteBase
+** actualizar()
+* inventario (controlador)
+** kardex(id_producto) (separa entrada y salida con ENTRADAS)
+** NOMBRE_TIPO
+** fecha_corta(texto)
+* kardex (modelo)
+** kardex(id_producto)
+* _guion(x)
+* Movimientos_Inventario
+** fecha_hora
+** tipo
+** cantidad
+** saldo_despues
+** motivo
+** folio_ticket
+* Usuarios
+** nombre_real;
+    if (¿Exporta reporte?) then (sí)
+      :* botón "📥 Exportar a Excel (CSV)" (tk.Button)
+* diálogo de guardar archivo (filedialog.asksaveasfilename)
+* messagebox.showinfo "Exportar"
+* _ReporteBase
+** _exportar()
+** _export
+** COLUMNAS
+** ARCHIVO ("kardex")
+* exportar (controlador)
+** guardar_csv(ruta, encabezados, filas);
+    endif
+
+  endswitch
+repeat while (¿Continúa en el módulo de Inventario?) is (sí)
 
 stop
 @enduml

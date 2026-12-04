@@ -1,33 +1,64 @@
-@startuml Proceso de Cobro de Ticket
-title Proceso de Cobro de Ticket (Ventana Modal)
+@startuml Proceso_Cobro_Ticket_Conceptual
+title Proceso de Cobro de Ticket (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
-:Desplegar Ventana Modal de Cobro;
-:Cargar Total a Cobrar y Contador de Artículos;
-:Seleccionar Método de Pago (Efectivo, Tarjeta, Mixto, Transferencia);
+:Desplegar pantalla de cobro;
+:Mostrar total a cobrar, total de artículos y método Efectivo por defecto;
 
-if (¿Método requiere efectivo / monto manual?) then (sí)
-  :Cajero ingresa monto en campo "Pagó Con";
-  :Calcular cambio en tiempo real (Pagó Con - Total);
-  :Desplegar "Su Cambio" en pantalla;
-endif
+repeat
+  switch (¿Qué acción realiza el cajero?)
 
-switch (¿Acción del usuario?)
-case ( F1 - Cobrar e Imprimir )
-  :Validar pago recibido >= Total;
-  :Descontar existencias en Base de Datos (Inventario);
-  :Registrar la transacción de venta;
-  :Enviar bytes de impresión a la ticketera física;
-  :Limpiar pantalla y cerrar ticket;
-case ( F2 - Cobrar sin Imprimir )
-  :Validar pago recibido >= Total;
-  :Descontar existencias en Base de Datos (Inventario);
-  :Registrar la transacción de venta silenciosamente;
-  :Limpiar pantalla y cerrar ticket;
-case ( ESC - Cancelar )
-  :Descartar proceso de cobro;
-  :Regresar a la pantalla de Venta manteniendo los artículos;
-endswitch
+  case ( Seleccionar método de pago )
+    switch (Método elegido)
+    case ( Efectivo )
+      :Mostrar campo de pago precargado con el total;
+      :Ingresar monto recibido y calcular cambio o faltante al momento;
+    case ( Tarjeta o Transferencia )
+      :Asignar el monto total exacto al método electrónico;
+      :Mostrar recordatorio de verificar el pago en la terminal o banco;
+    case ( Mixto )
+      :Mostrar campos para dividir el pago entre efectivo, tarjeta y transferencia;
+      :Calcular cambio o faltante conforme se capturan los montos;
+    endswitch
+
+  case ( Ingresar notas (F4) )
+    :Capturar o editar observaciones para el ticket;
+    :Mostrar indicador visual de que el ticket tiene notas;
+
+  case ( Cobrar e Imprimir (F1) )
+    :Verificar que los montos sean válidos y cubran el total;
+    if (¿El pago es válido y completo?) then (sí)
+      :Registrar la venta, actualizar existencias y guardar el ingreso en caja;
+      :Cerrar pantalla de cobro y mandar a imprimir comprobante;
+      stop
+    else (no)
+      :Mostrar advertencia de monto inválido o incompleto;
+    endif
+
+  case ( Cobrar sin Imprimir (F2 / ENTER) )
+    :Verificar que los montos sean válidos y cubran el total;
+    if (¿El pago es válido y completo?) then (sí)
+      :Registrar la venta, actualizar existencias y guardar el ingreso en caja;
+      :Cerrar pantalla de cobro sin imprimir comprobante;
+      stop
+    else (no)
+      :Mostrar advertencia de monto inválido o incompleto;
+    endif
+
+  case ( Cancelar (ESC / Cerrar ventana) )
+    :Cancelar el cobro sin registrar cambios;
+    :Regresar a la pantalla de venta manteniendo los artículos;
+    stop
+
+  endswitch
+repeat while (¿Permanece en pantalla de cobro?) is (sí)
 
 stop
 @enduml

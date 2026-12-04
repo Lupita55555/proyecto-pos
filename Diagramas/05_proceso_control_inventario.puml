@@ -1,26 +1,68 @@
-@startuml Proceso General de Control e Ingreso de Inventario
-title Proceso General de Control e Ingreso de Inventario
+@startuml Proceso_General_Control_Inventario_Conceptual
+title Proceso General de Control e Ingreso de Inventario (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
-:Usuario ingresa al apartado "Inventario" (F3);
+:Usuario ingresa al módulo de Inventario (F3);
 
-split
-  :Seleccionar "Agregar";
-  :Escanear Código de Producto;
-  :Ingresar cantidad de unidades físicas a incrementar;
-  :Actualizar stock global en Base de Datos;
-split again
-  :Seleccionar "Productos bajos en Inventario";
-  :Consultar Base de Datos buscando productos donde Stock Actual <= Stock Mínimo;
-  :Generar listado de alerta en pantalla para reabastecimiento;
-split again
-  :Seleccionar "Reportes / Kardex";
-  if (¿Tipo de consulta?) then (Reporte Global)
-    :Generar informe consolidado de existencias e inversión total;
-  else (Kardex / Movimientos)
-    :Desplegar historial filtrado por fechas de entradas, salidas y usuarios;
-  endif
-end split
+if (¿El usuario es Administrador?) then (sí)
+  :Habilitar las 6 secciones y abrir por defecto "Agregar";
+else (no - Cajero)
+  :Restringir secciones exclusivas de administrador y abrir por defecto "Ajustes";
+endif
+
+repeat
+  switch (¿Qué sección del módulo selecciona?)
+
+  case ( Agregar mercancía (Solo Admin) )
+    :Buscar producto por código de barras (ENTER) o por nombre;
+    if (¿Producto válido y maneja inventario?) then (sí)
+      :Mostrar existencia actual, mínimo y máximo;
+      :Capturar cantidad que entra, previsualizar nueva existencia y añadir nota opcional;
+      :Sumar existencia al producto y registrar movimiento de entrada en el Kardex;
+    else (no)
+      :Mostrar alerta (producto no registrado o servicio sin inventario);
+    endif
+
+  case ( Ajustes de inventario )
+    :Ejecutar proceso de Ajuste de Inventario (salida por merma/daño, entrada por ajuste o conteo físico con autorización si es cajero);
+
+  case ( Productos bajos en Inventario )
+    :Listar productos activos con existencia igual o menor a su stock mínimo (resaltando agotados en rojo);
+    :Calcular cantidad sugerida de compra (Máximo - Existencia actual) y mostrar resumen de reabastecimiento;
+    if (¿Exporta reporte?) then (sí)
+      :Guardar listado en archivo CSV para Excel;
+    endif
+
+  case ( Reporte de Inventario (Solo Admin) )
+    :Filtrar inventario en tiempo real por texto o departamento;
+    :Mostrar existencias, precios y calcular valorización total al costo y a precio de venta;
+    if (¿Exporta reporte?) then (sí)
+      :Guardar informe valorizado en archivo CSV para Excel;
+    endif
+
+  case ( Reporte de Movimientos (Solo Admin) )
+    :Filtrar historial global por rango de fechas (o atajos: Hoy, 7 días, 30 días), tipo de movimiento y producto;
+    :Desplegar bitácora cronológica de entradas, salidas, saldos, motivos, usuarios y tickets asociados;
+    if (¿Exporta reporte?) then (sí)
+      :Guardar bitácora en archivo CSV para Excel;
+    endif
+
+  case ( Kardex de Inventario (Solo Admin) )
+    :Seleccionar un producto específico por código de barras o por nombre;
+    :Desplegar historial completo de entradas, salidas y saldo resultante paso a paso para ese artículo;
+    if (¿Exporta reporte?) then (sí)
+      :Guardar Kardex individual en archivo CSV para Excel;
+    endif
+
+  endswitch
+repeat while (¿Continúa en el módulo de Inventario?) is (sí)
 
 stop
 @enduml

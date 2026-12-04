@@ -99,7 +99,7 @@ class VentanaPrincipal:
             return
         nombres = "\n".join(f"  • {t['nombre_real']} (desde {t['fecha_inicio']})" for t in ajenos)
         if sesion.es_admin:
-            consejo = "Puedes cerrarlos con el botón «Turnos abiertos» de la barra superior."
+            consejo = "Puedes cerrarlos desde el menú «⚙ Cuenta» → «Turnos abiertos»."
         else:
             consejo = "Avisa al administrador para que los cierre."
         messagebox.showwarning("Turnos abiertos de otros usuarios",
@@ -143,6 +143,7 @@ class VentanaPrincipal:
             menu.add_command(label="Respaldos", command=lambda: self.mostrar("respaldos"))
             menu.add_command(label="Turnos abiertos", command=self.turnos_abiertos)
             menu.add_separator()
+        menu.add_command(label="🖨 Configuración de impresora…", command=self.configurar_impresora)
         menu.add_command(label="🔑 Mi contraseña", command=self.cambiar_mi_contrasena)
         menu_btn.config(menu=menu)
         menu_btn.pack(side="left", padx=(0, 6))
@@ -201,6 +202,10 @@ class VentanaPrincipal:
             from vistas.respaldos import VistaRespaldos
             return VistaRespaldos(self.contenido, self)
         return VistaProvisional(self.contenido, titulo)
+    
+    def configurar_impresora(self):
+        from vistas.dialogo_impresora import configurar_impresora
+        configurar_impresora(self.root)
     
     def cambiar_mi_contrasena(self):
         from vistas.dialogos_usuarios import cambiar_mi_password

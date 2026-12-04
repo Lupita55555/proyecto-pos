@@ -1,7 +1,6 @@
-@startuml 02_Arq_Proceso_Cobro
-title Arquitectura de Proceso: Cobro de Ticket (Ventana Modal)
+@startuml Proceso_Cobro_Ticket_Clases
+title Proceso de Cobro de Ticket (Nivel Detalle - Clases, objetos y atributos)
 
-skinparam swimlaneWidth 300
 skinparam activity {
   BackgroundColor #F8FAFC
   BorderColor #334155
@@ -9,57 +8,346 @@ skinparam activity {
   FontSize 11
 }
 
-|#E2E8F0|Capa de Presentación (GUI)|
-|#F1F5F9|Capa de Negocio (Clases y Objetos)|
-|#FEF3C7|Capa de Datos (Base de Datos)|
-
-|Capa de Presentación (GUI)|
 start
-:Desplegar **VentanaModalCobro** (`abrirModal(total, articulos)`);
-:Cargar `lblTotalACobrar` y `lblTotalArticulos`;
-:Seleccionar Enum **TipoPago** (`EFECTIVO`, `TARJETA`, `MIXTO`, `TRANSFERENCIA`);
+:* botón "F12 Cobrar" de la pantalla de ventas (tk.Button)
+* VistaVentas
+** carrito
+** _cobrar()
+** msg_lbl
+* VentanaCobro
+** pedir(master, carrito) (método de clase)
+** carrito
+** total
+** notas
+** resultado
+** _procesando
+* Carrito
+** lineas
+** total
+** cantidad_total
+** notas
+** nombre;
+:* lbl del total a cobrar (tk.Label, FONT_AMOUNT)
+* lbl del total de artículos (tk.Label, FONT_COUNT)
+* íconos de método (tk.Frame y tk.Label en _iconos)
+* VentanaCobro
+** total
+** carrito
+** metodo (tk.StringVar con valor "EFECTIVO")
+** v_pago (tk.StringVar con el total precargado)
+** _iconos
+** METODOS (EFECTIVO, TARJETA, MIXTO, TRANSFERENCIA)
+** _seleccionar_metodo("EFECTIVO")
+* Carrito
+** total
+** cantidad_total
+* dinero
+** formato(x);
 
-if (¿Método requiere efectivo / monto manual?) then (sí)
-  :Cajero ingresa monto en `txtPagoCon`;
-  :Ejecutar `actualizarCambioRealTime()` (`txtPagoCon - Total`);
-  :Desplegar resultado en `lblCambio`;
-endif
+repeat
+  switch (¿Qué acción realiza el cajero?)
 
-switch (¿Acción del usuario?)
-case ( F1 - Cobrar e Imprimir )
-  |Capa de Negocio (Clases y Objetos)|
-  :Instanciar **Pago** y **DetallePago** (si `esMixto = true`);
-  :Validar monto y ejecutar `Pago.registrarPago()`;
-  :Ejecutar `Ticket.asociarPago(Pago)` y `Ticket.cerrarTicket()`;
-  :Ejecutar `Producto.actualizarStock(-cantidad)`;
+  case ( Seleccionar método de pago )
+    switch (Método elegido)
+    case ( Efectivo )
+      :* íconos de método (tk.Frame y tk.Label en _iconos)
+* f_efectivo (tk.Frame)
+* entry_pago (tk.Entry "Pagó Con:")
+* lbl_cambio (tk.Label "Su Cambio:")
+* VentanaCobro
+** metodo
+** v_pago
+** total
+** _seleccionar_metodo(clave)
+** f_efectivo
+** entry_pago;
+      :* entry_pago (tk.Entry)
+* lbl_cambio (tk.Label)
+* cambio_var (tk.StringVar)
+* VentanaCobro
+** v_pago
+** cambio_var
+** _montos()
+** _recalcular()
+* cobro (funciones de apoyo)
+** _num(texto) (vacío = 0, None si no es válido)
+* venta (controlador)
+** calcular_cobro(total, efectivo, tarjeta, transferencia)
+** ErrorVenta
+* Resultado de calcular_cobro (dict)
+** recibido
+** falta
+** cambio
+** efectivo_neto
+** tarjeta
+** transferencia;
+    case ( Tarjeta o Transferencia )
+      :* íconos de método (tk.Frame y tk.Label en _iconos)
+* f_electronico (tk.Frame)
+* VentanaCobro
+** metodo ("TARJETA" o "TRANSFERENCIA")
+** total
+** _montos()
+* Resultado de _montos() (tupla)
+** efectivo (0.0)
+** tarjeta (total) o transferencia (total);
+      :* lbl_electronico (tk.Label con el recordatorio)
+* f_electronico (tk.Frame)
+* VentanaCobro
+** metodo
+** total
+** lbl_electronico
+** _seleccionar_metodo(clave)
+* dinero
+** formato(x);
+    case ( Mixto )
+      :* f_mixto (tk.Frame)
+* entradas_mixto (tres tk.Entry: Efectivo, Tarjeta, Transferencia)
+* VentanaCobro
+** metodo ("MIXTO")
+** v_ef
+** v_tj
+** v_tr
+** entradas_mixto
+** f_mixto;
+      :* lbl_mixto (tk.Label)
+* mixto_var (tk.StringVar)
+* VentanaCobro
+** v_ef
+** v_tj
+** v_tr
+** mixto_var
+** _recalcular()
+** _montos()
+* cobro (funciones de apoyo)
+** _num(texto)
+* venta (controlador)
+** calcular_cobro(total, efectivo, tarjeta, transferencia)
+** ErrorVenta;
+    endswitch
 
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: INSERT]</b> Guardar en **Ticket**, **Detalle_Venta**, **Pago** y **DetallePago**;
-  :<b>[BD: UPDATE]</b> Descontar `existenciaActual` en **Productos**;
-  :<b>[BD: UPDATE]</b> Acumular venta en **Kardex_Turnos**;
+  case ( Ingresar notas (F4) )
+    :* btn_notas (tk.Button "F4 – Ingresar notas")
+* DialogoNotas (ventana emergente)
+** entry (tk.Entry)
+** resultado
+* dialogos_venta
+** pedir_notas(master, actual)
+* VentanaCobro
+** notas
+** _notas();
+    :* btn_notas (tk.Button, texto con ✓)
+* VentanaCobro
+** notas
+** btn_notas
+** _actualizar_boton_notas();
 
-  |Capa de Presentación (GUI)|
-  :Enviar bytes de impresión a la ticketera física;
-  :Limpiar pantalla y cerrar ticket;
+  case ( Cobrar e Imprimir (F1) )
+    :* botón "F1 – Cobrar e Imprimir" (tk.Button)
+* VentanaCobro
+** _procesando
+** _montos()
+** metodo
+** v_pago
+** v_ef
+** v_tj
+** v_tr
+** total
+* cobro (funciones de apoyo)
+** _num(texto)
+* venta (controlador)
+** calcular_cobro(total, efectivo, tarjeta, transferencia)
+* Resultado de calcular_cobro (dict)
+** recibido
+** falta
+** cambio;
+    if (¿El pago es válido y completo?) then (sí)
+      :* VentanaCobro
+** carrito
+** notas
+** _procesando
+** resultado
+* venta (controlador)
+** cobrar(carrito, efectivo, tarjeta, transferencia, id_usuario, id_turno, notas)
+** IVA_TASA
+** PERMITIR_VENTA_SIN_STOCK
+* Sesion
+** usuario (id_usuario)
+** turno (id_turno)
+* Carrito
+** lineas
+** total
+** nombre
+** notas
+* Ticket
+** folio
+** nombre_ticket
+** subtotal
+** iva
+** total
+** pago_con
+** cambio
+** estado
+** id_usuario
+** id_turno
+* Detalle_Ticket
+** id_producto
+** descripcion
+** precio_unitario
+** precio_costo
+** cantidad
+** importe
+** aplica_iva
+* Productos
+** existencia_actual
+** utiliza_inventario
+* Movimientos_Inventario
+** tipo (VENTA)
+** cantidad
+** saldo_despues
+* Pagos_Ticket
+** folio
+** metodo (EFECTIVO neto, TARJETA, TRANSFERENCIA)
+** monto;
+      :* VentanaCobro
+** resultado (folio, nombre, total, pago_con, cambio, iva, imprimir=True)
+** destroy()
+* VistaVentas
+** _cobrar()
+** carrito
+** _mostrar_ultima_venta()
+* Sesion
+** ultima_venta
+** carritos
+** ticket_activo
+* dialogos_venta
+** imprimir_ticket(master, folio)
+** ver_ticket(master, folio) (si falla la impresión)
+* ticket (controlador)
+** texto_ticket(folio, ancho, copia)
+* impresion
+** imprimir_ticket(folio)
+** leer_config() (impresora, papel, ancho);
+      stop
+    else (no)
+      :* messagebox.showwarning "Cobrar" / "No se pudo cobrar"
+* VentanaCobro
+** _procesando (vuelve a False)
+** _montos()
+* venta (controlador)
+** ErrorVenta (mensaje: faltan N para completar el pago);
+    endif
 
-case ( F2 - Cobrar sin Imprimir )
-  |Capa de Negocio (Clases y Objetos)|
-  :Instanciar **Pago** y **DetallePago** (si `esMixto = true`);
-  :Validar monto y ejecutar `Pago.registrarPago()`;
-  :Ejecutar `Ticket.asociarPago(Pago)` y `Ticket.cerrarTicket()`;
-  :Ejecutar `Producto.actualizarStock(-cantidad)`;
+  case ( Cobrar sin Imprimir (F2 / ENTER) )
+    :* botón "F2 – Cobrar sin imprimir" (tk.Button)
+* tecla ENTER (bind "<Return>")
+* VentanaCobro
+** _procesando
+** _montos()
+** metodo
+** v_pago
+** v_ef
+** v_tj
+** v_tr
+** total
+* cobro (funciones de apoyo)
+** _num(texto)
+* venta (controlador)
+** calcular_cobro(total, efectivo, tarjeta, transferencia)
+* Resultado de calcular_cobro (dict)
+** recibido
+** falta
+** cambio;
+    if (¿El pago es válido y completo?) then (sí)
+      :* VentanaCobro
+** carrito
+** notas
+** _procesando
+** resultado
+* venta (controlador)
+** cobrar(carrito, efectivo, tarjeta, transferencia, id_usuario, id_turno, notas)
+** IVA_TASA
+** PERMITIR_VENTA_SIN_STOCK
+* Sesion
+** usuario (id_usuario)
+** turno (id_turno)
+* Carrito
+** lineas
+** total
+** nombre
+** notas
+* Ticket
+** folio
+** nombre_ticket
+** subtotal
+** iva
+** total
+** pago_con
+** cambio
+** estado
+** id_usuario
+** id_turno
+* Detalle_Ticket
+** id_producto
+** descripcion
+** precio_unitario
+** precio_costo
+** cantidad
+** importe
+** aplica_iva
+* Productos
+** existencia_actual
+** utiliza_inventario
+* Movimientos_Inventario
+** tipo (VENTA)
+** cantidad
+** saldo_despues
+* Pagos_Ticket
+** folio
+** metodo (EFECTIVO neto, TARJETA, TRANSFERENCIA)
+** monto;
+      :* VentanaCobro
+** resultado (folio, nombre, total, pago_con, cambio, iva, imprimir=False)
+** destroy()
+* VistaVentas
+** _cobrar()
+** carrito
+** _mostrar_ultima_venta()
+* Sesion
+** ultima_venta
+** carritos
+** ticket_activo;
+      stop
+    else (no)
+      :* messagebox.showwarning "Cobrar" / "No se pudo cobrar"
+* VentanaCobro
+** _procesando (vuelve a False)
+** _montos()
+* venta (controlador)
+** ErrorVenta (mensaje: faltan N para completar el pago);
+    endif
 
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: INSERT]</b> Guardar venta y pago silenciosamente en BD;
-  :<b>[BD: UPDATE]</b> Descontar `existenciaActual` en **Productos** y sumar a **Kardex_Turnos**;
+  case ( Cancelar (ESC / Cerrar ventana) )
+    :* botón "ESC – Cancelar" (tk.Button)
+* tecla ESC (bind "<Escape>")
+* botón de cerrar la ventana (protocol WM_DELETE_WINDOW)
+* VentanaCobro
+** _cancelar()
+** resultado (None)
+** destroy();
+    :* tree (ttk.Treeview de partidas de la pantalla de ventas)
+* VistaVentas
+** _cobrar() (si resultado es None, no hace nada)
+** carrito
+** entry
+* Carrito
+** lineas (se conservan)
+** notas
+** total;
+    stop
 
-  |Capa de Presentación (GUI)|
-  :Limpiar pantalla y cerrar ticket;
-
-case ( ESC - Cancelar )
-  :Ejecutar `presionarESC_Cancelar()`;
-  :Regresar a Pantalla de Venta manteniendo los artículos;
-endswitch
+  endswitch
+repeat while (¿Permanece en pantalla de cobro?) is (sí)
 
 stop
 @enduml

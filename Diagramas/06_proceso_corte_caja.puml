@@ -1,34 +1,68 @@
-@startuml Proceso de Arqueo de Caja y Cierre de Turno
-title Proceso de Arqueo de Caja y Cierre de Turno
+@startuml Proceso_Corte_Caja_Conceptual
+title Proceso de Consulta y Registro de Corte de Caja (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
-:Usuario abre la pantalla de "Corte";
-:El sistema identifica el usuario activo, fecha, hora de inicio y terminal;
+:Usuario ingresa al módulo de "Corte";
+:Identificar caja activa, usuario, fecha y hora de inicio del turno;
+:Cargar por defecto la vista de "Corte de Cajero";
 
-:Seleccionar tipo de corte ("Hacer Corte de Cajero" o "Hacer Corte del Día");
-:Solicitar al Cajero el conteo a ciegas de dinero físico;
-:Cajero ingresa la cifra de efectivo en caja;
+repeat
+  switch (¿Qué acción realiza el usuario en Corte?)
 
-partition "Procesamiento y Análisis Financiero" {
-  :Consultar ventas totales en el sistema durante el turno;
-  :Calcular desglose por métodos de pago (Efectivo, Tarjeta, Transferencias);
-  :Calcular entradas y salidas manuales de efectivo (F7/F8);
-  :Calcular devoluciones o cancelaciones de ventas;
-  :Calcular Ganancia Real (Precio Venta - Precio Costo);
-  :Desglosar Impuestos (IVA 16% cobrado y ventas gravadas);
-}
+  case ( Cambiar entre "Corte de Cajero" y "Corte del Día" )
+    if (¿Eligió "Corte del Día"?) then (sí)
+      if (¿El usuario actual es Administrador?) then (sí)
+        :Consolidar cifras de todos los turnos registrados hoy en la caja (abiertos y cerrados);
+      else (no - Cajero)
+        :Mostrar advertencia de acceso restringido (solo el Administrador puede hacer el corte del día);
+      endif
+    else (no - Corte de Cajero)
+      :Calcular cifras correspondientes únicamente al turno del cajero actual;
+    endif
 
-partition "Auditoría de Caja" {
-  :Calcular Diferencia (Efectivo Declarado - Efectivo Esperado);
-  if (Diferencia == 0) then (Correcto)
-    :Caja cuadrada;
-  else (Discrepancia)
-    :Registrar faltante o sobrante para reporte de gerencia;
-  endif
-}
+  case ( Visualizar resumen y auditoría del corte )
+    if (¿Existen turnos registrados?) then (sí)
+      partition "Cálculo y Desglose Financiero" {
+        :Calcular Ventas Totales netas (ventas brutas menos devoluciones) y desglosar por método de pago (Efectivo, Tarjeta, Transferencia);
+        :Calcular Ingresos de contado (Efectivo + Transferencia) y Ganancia obtenida;
+        :Listar entradas y salidas manuales de efectivo ocurridas en el turno;
+        :Desglosar impuestos netos (IVA 16% cobrado y ventas gravadas descontando el IVA de devoluciones);
+      }
 
-:Generar Resumen Estadístico e Imprimir Reporte de Corte;
-:Cerrar Turno en el servidor y bloquear operaciones de venta del cajero;
+      if (¿El usuario es Administrador?) then (sí)
+        :Mostrar Dinero en Caja (Fondo + Ventas en efectivo + Entradas - Salidas - Devoluciones);
+        if (¿Hay turnos ya cerrados con arqueo?) then (sí)
+          :Mostrar Arqueo de Caja comparando Efectivo Declarado vs. Esperado (Caja cuadrada, Faltante o Sobrante);
+        endif
+      else (no - Cajero)
+        :Ocultar el efectivo esperado y el resultado del arqueo para preservar el conteo a ciegas;
+      endif
+    else (no)
+      :Mostrar aviso de que no hay turnos registrados hoy en esta caja;
+    endif
+
+  case ( Registrar este corte )
+    if (¿Existen turnos por registrar?) then (sí)
+      if (¿Es "Corte del Día" y todavía hay turnos abiertos sin cerrar?) then (sí)
+        :Advertir que hay turnos abiertos con cifras provisionales sin arqueo y preguntar si desea registrar de todos modos;
+      endif
+      :Pedir confirmación mostrando el resumen de Ventas Totales y Ganancia;
+      if (¿Confirma el registro?) then (sí)
+        :Guardar el corte en el historial con periodo, totales, ganancia e IVA, y mostrar el folio asignado;
+      endif
+    else (no)
+      :Informar que no hay turnos que registrar;
+    endif
+
+  endswitch
+repeat while (¿Permanece en la pantalla de Corte?) is (sí)
 
 stop
 @enduml

@@ -1,39 +1,112 @@
-@startuml Proceso Principal de Venta
-title  Pantalla Venta
+@startuml Proceso_Ventana_Principal_Y_Ventas
+title Ventana Principal y Pantalla de Ventas (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
-:Cajero inicia sesión y selecciona pestaña de Venta (Ticket 1 / Ticket 2);
-repeat
-  :Ingresar o escanear Código de Producto;
-  if (¿El producto existe en catálogo?) then (sí)
-    if (¿Tiene stock suficiente?) then (sí)
-      :Agregar producto a la lista (Grid de Venta);
-      :Calcular subtotal (Importe) y actualizar el Total global;
-      :Mostrar stock actual (Existencia) en la tabla;
-    else (no)
-      :Mostrar alerta "Sin stock / Existencias insuficientes";
-    endif
-  else (no)
-    :Mostrar alerta "Producto no registrado";
-  endif
-repeat while (¿Desea ingresar más productos?) is (sí)
+:Iniciar sesión y abrir Ventana Principal del Punto de Venta;
+:Cargar por defecto la pantalla de Ventas (F1);
 
-switch (Acción seleccionada en la pantalla de Venta)
-case ( Presionar F12 )
-  :Abrir Modal de Cobro;
-  stop
-case ( Presionar F6 )
-  :Pausar Venta (Venta Pendiente);
-  :Liberar pantalla para nuevo Ticket;
-  stop
-case ( Presionar F7 / F8 )
-  :Registrar Entrada o Salida de Efectivo;
-  stop
-case ( Presionar F11 )
-  :Aplicar Descuento de Mayoreo a producto seleccionado;
-case ( Presionar Eliminar )
-  :Quitar producto seleccionado del Grid y recalcular Total;
-endswitch
+fork
+  :Verificar y ejecutar respaldo automático preventivo si han pasado más de 24 horas;
+fork again
+  if (¿Existen turnos abiertos de otros usuarios en esta caja?) then (sí)
+    :Mostrar aviso de turnos pendientes de cierre (indicando acción según rol);
+  endif
+end fork
+
+repeat
+  switch (¿Qué acción realiza el usuario en la Ventana Principal?)
+
+  case ( Navegar a otro módulo (Barra superior o F1 / F2 / F3) )
+    if (¿El módulo requiere rol Administrador y el usuario no lo es?) then (sí)
+      :Denegar acceso y mostrar advertencia de permiso;
+    else (no)
+      :Cambiar vista activa (Ventas, Productos, Inventario,\nCompras, Corte, Historial o Reportes);
+    endif
+
+  case ( Abrir menú "Cuenta" )
+    switch (Opción de cuenta seleccionada)
+    case ( Configurar impresora )
+      :Abrir configuración de impresora de tickets;
+    case ( Cambiar mi contraseña )
+      :Solicitar y actualizar contraseña del usuario actual;
+    case ( Gestión de Usuarios (Solo Admin) )
+      :Abrir módulo de administración de usuarios;
+    case ( Gestión de Respaldos (Solo Admin) )
+      :Abrir módulo de copias de seguridad;
+    case ( Turnos abiertos (Solo Admin) )
+      :Listar turnos abiertos de otros cajeros y permitir su cierre administrativo;
+    endswitch
+
+  case ( Operar en Pantalla de Ventas (F1) )
+    switch (Acción dentro de Ventas)
+    case ( Escanear o escribir código (ENTER) )
+      :Interpretar código simple o multiplicador (N*código);
+      if (¿Existe y tiene existencias suficientes?) then (sí)
+        if (¿Es producto a granel?) then (sí)
+          :Solicitar peso o cantidad exacta;
+        endif
+        :Agregar producto al ticket activo y actualizar total;
+      else (no)
+        :Notificar error (no registrado o sin existencias);
+      endif
+
+    case ( Buscar producto en catálogo (F10) )
+      :Abrir buscador por descripción/código y agregar selección al ticket;
+
+    case ( Agregar artículo común (Ctrl+P) )
+      :Solicitar descripción, precio y cantidad de artículo no catalogado;
+
+    case ( Editar partida (Cantidad / F11 Mayoreo / Eliminar) )
+      :Modificar cantidad (+, -, doble clic), alternar mayoreo o quitar renglón;
+      :Recalcular importe y total de la venta;
+
+    case ( Gestionar pestañas de tickets (+ / F5 / ✕) )
+      :Crear nueva pestaña, alternar ticket, renombrar (F5) o cerrar (confirmando si tiene artículos);
+
+    case ( Pausar (F6) o Retomar venta pendiente )
+      :Guardar ticket actual como pendiente con referencia (F6) o recuperar uno previo;
+
+    case ( Entrada o Salida de efectivo (F7 / F8) )
+      :Registrar movimiento manual de dinero en el turno activo;
+
+    case ( Reimprimir último ticket )
+      :Mostrar e imprimir comprobante de la última venta de la sesión;
+
+    case ( Cobrar venta (F12) )
+      if (¿El ticket tiene productos?) then (sí)
+        :Procesar pago en ventana de cobro, actualizar última venta e imprimir si aplica;
+        :Limpiar Ticket 1 o cerrar pestaña auxiliar;
+      else (no)
+        :Notificar que no hay productos para cobrar;
+      endif
+    endswitch
+
+  case ( Cerrar turno )
+    if (¿Hay tickets con productos sin cobrar?) then (sí)
+      :Pedir confirmación advirtiendo que se perderán;
+    endif
+    :Solicitar monto de efectivo declarado (arqueo a ciegas);
+    if (¿Confirmó el cierre?) then (sí)
+      :Cerrar turno (mostrar diferencia solo si es Administrador);
+      :Ejecutar respaldo automático obligatorio y volver al inicio de sesión;
+      stop
+    endif
+
+  case ( Salir del sistema )
+    if (¿Confirma salir al inicio de sesión sin cerrar turno?) then (sí)
+      :Ejecutar respaldo automático de salida y volver al inicio de sesión;
+      stop
+    endif
+
+  endswitch
+repeat while (¿Sesión activa?) is (sí)
 
 stop
 @enduml

@@ -1,98 +1,269 @@
-@startuml CopyTec_Modelo_Relacional_DB
-title Modelo Relacional de Base de Datos (ERD) - Sistema POS CopyTec
+@startuml
+title Modelo de datos – CopyTec POS (SQLite)
 
-' Configuración visual estilo Entidad-Relación
 hide circle
 skinparam linetype ortho
-skinparam roundcorner 5
-skinparam entity {
-  BackgroundColor #F8FAFC
-  BorderColor #0284C7
-  HeaderBackgroundColor #E0F2FE
-  FontName Arial
-  FontSize 11
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+legend left
+  Campo con asterisco = obligatorio
+  PK = llave primaria   FK = llave foránea   UQ = único
+  [A|B] = valores permitidos
+endlegend
+
+package "Usuarios y caja" #E8EAF6 {
+  entity Usuarios {
+    *id_usuario : INTEGER <<PK>>
+    --
+    *nombre_real : TEXT
+    *user_login : TEXT <<UQ>>
+    *contrasenia_hash : TEXT
+    *rol_sistema : TEXT [ADMIN|CAJERO]
+    *activo : INTEGER
+  }
+
+  entity Cajas {
+    *id_caja : INTEGER <<PK>>
+    --
+    *nombre : TEXT <<UQ>>
+  }
+
+  entity Turnos {
+    *id_turno : INTEGER <<PK>>
+    --
+    *id_usuario : INTEGER <<FK>>
+    *id_caja : INTEGER <<FK>>
+    *fecha_inicio : TEXT
+     fecha_fin : TEXT
+    *fondo_caja : REAL
+     efectivo_declarado : REAL
+     efectivo_esperado : REAL
+     diferencia : REAL
+    *estado : TEXT [ABIERTO|CERRADO]
+     cerrado_por : INTEGER <<FK>>
+  }
+
 }
 
-' ---------------------------------------------------------
-' TABLAS DEFINIDAS EN TU SCRIPT SQL
-' ---------------------------------------------------------
+package "Catálogo" #FFF3E0 {
+  entity Departamentos {
+    *id_departamento : INTEGER <<PK>>
+    --
+    *nombre : TEXT <<UQ>>
+  }
 
-entity "Usuarios" as usuarios {
-  * **id_usuario** : INT <<PK, AI>>
-  --
-  * nombre_real : VARCHAR(100)
-  * user_login : VARCHAR(50) <<Unique>>
-  * contrasenia_hash : VARCHAR(255)
-  * rol_sistema : VARCHAR(20) // Admin, Cajero
+  entity Proveedores {
+    *id_proveedor : INTEGER <<PK>>
+    --
+    *nombre : TEXT <<UQ>>
+     telefono : TEXT
+  }
+
+  entity Productos {
+    *id_producto : INTEGER <<PK>>
+    --
+    *codigo_barras : TEXT <<UQ>>
+    *descripcion : TEXT
+     id_departamento : INTEGER <<FK>>
+     id_proveedor : INTEGER <<FK>>
+    *tipo_venta : TEXT [UNIDAD_PIEZA|A_GRANEL|PAQUETE_KIT]
+    *precio_costo : REAL
+    *porcentaje_ganancia : REAL
+    *precio_venta : REAL
+     precio_mayoreo : REAL
+    *aplica_iva : INTEGER
+    *utiliza_inventario : INTEGER
+    *existencia_actual : REAL
+    *stock_minimo : REAL
+    *stock_maximo : REAL
+    *activo : INTEGER
+  }
+
+  entity Kit_Componentes {
+    *id_kit : INTEGER <<PK>> <<FK>>
+    *id_componente : INTEGER <<PK>> <<FK>>
+    --
+    *cantidad : REAL
+  }
+
 }
 
-entity "Productos" as productos {
-  * **id_producto** : INT <<PK, AI>>
-  --
-  * codigo_barras : VARCHAR(50) <<Unique>>
-  * descripcion : VARCHAR(100)
-    departamento : VARCHAR(50)
-  * tipo_venta : VARCHAR(20) // UNIDAD_PIEZA, A_GRANEL, PAQUETE_KIT
-  * precio_costo : DECIMAL(10,2)
-  * porcentaje_ganancia : DECIMAL(5,2)
-  * precio_venta : DECIMAL(10,2)
-    precio_mayoreo : DECIMAL(10,2)
-    utiliza_inventario : BOOLEAN
-  * existencia_actual : DECIMAL(10,2)
-  * stock_minimo : DECIMAL(10,2)
+package "Ventas" #E3F2FD {
+  entity Ticket {
+    *folio : INTEGER <<PK>>
+    --
+     nombre_ticket : TEXT
+    *fecha_hora : TEXT
+    *id_usuario : INTEGER <<FK>>
+    *id_turno : INTEGER <<FK>>
+    *subtotal : REAL
+    *iva : REAL
+    *total : REAL
+    *pago_con : REAL
+    *cambio : REAL
+    *estado : TEXT [ACTIVO|PENDIENTE|PAGADO|CANCELADO]
+     notas : TEXT
+  }
+
+  entity Detalle_Ticket {
+    *id_detalle : INTEGER <<PK>>
+    --
+    *folio : INTEGER <<FK>>
+     id_producto : INTEGER <<FK>>
+    *descripcion : TEXT
+    *precio_unitario : REAL
+    *precio_costo : REAL
+    *cantidad : REAL
+    *importe : REAL
+    *aplica_iva : INTEGER
+    *cantidad_devuelta : REAL
+  }
+
+  entity Pagos_Ticket {
+    *id_pago : INTEGER <<PK>>
+    --
+    *folio : INTEGER <<FK>>
+    *metodo : TEXT [EFECTIVO|TARJETA|TRANSFERENCIA]
+    *monto : REAL
+  }
+
+  entity Devoluciones {
+    *id_devolucion : INTEGER <<PK>>
+    --
+    *id_detalle : INTEGER <<FK>>
+    *fecha_hora : TEXT
+    *cantidad : REAL
+    *monto : REAL
+    *id_usuario : INTEGER <<FK>>
+     id_turno : INTEGER <<FK>>
+  }
+
+  entity Ticket_Pendiente {
+    *id_pendiente : INTEGER <<PK>>
+    --
+    *fecha_hora : TEXT
+    *id_usuario : INTEGER <<FK>>
+    *id_turno : INTEGER <<FK>>
+     nombre_ticket : TEXT
+     referencia : TEXT
+     notas : TEXT
+  }
+
+  entity Detalle_Pendiente {
+    *id_detalle_pend : INTEGER <<PK>>
+    --
+    *id_pendiente : INTEGER <<FK>>
+     id_producto : INTEGER <<FK>>
+    *descripcion : TEXT
+    *cantidad : REAL
+    *precio_unitario : REAL
+    *importe : REAL
+    *mayoreo : INTEGER
+  }
+
 }
 
-entity "Ticket" as ticket {
-  * **folio** : INT <<PK, AI>>
-  --
-  * **id_usuario** : INT <<FK>>
-  * fecha_hora : DATETIME
-  * total : DECIMAL(10,2)
-  * pago_con : DECIMAL(10,2)
-  * estado : VARCHAR(20) // Activo, Pendiente, Pagado, Cancelado
+package "Inventario y compras" #F3E5F5 {
+  entity Movimientos_Inventario {
+    *id_movimiento : INTEGER <<PK>>
+    --
+    *id_producto : INTEGER <<FK>>
+    *fecha_hora : TEXT
+    *tipo : TEXT [ENTRADA|AJUSTE_ENTRADA|AJUSTE_SALIDA|VENTA|DEVOLUCION|CANCELACION]
+    *cantidad : REAL
+    *saldo_despues : REAL
+     motivo : TEXT
+    *id_usuario : INTEGER <<FK>>
+     folio_ticket : INTEGER
+  }
+
+  entity Compras {
+    *id_compra : INTEGER <<PK>>
+    --
+    *fecha_hora : TEXT
+    *id_usuario : INTEGER <<FK>>
+     id_proveedor : INTEGER <<FK>>
+     referencia : TEXT
+    *total : REAL
+     notas : TEXT
+  }
+
+  entity Detalle_Compra {
+    *id_detalle_compra : INTEGER <<PK>>
+    --
+    *id_compra : INTEGER <<FK>>
+    *id_producto : INTEGER <<FK>>
+    *cantidad : REAL
+    *costo_unitario : REAL
+    *importe : REAL
+     costo_anterior : REAL
+  }
+
 }
 
-entity "Corte_De_Caja" as corte {
-  * **id_corte** : INT <<PK, AI>>
-  --
-  * **id_usuario** : INT <<FK>>
-  * **id_caja** : INT <<FK>>
-  * fecha : DATE
-  * hora_inicio : TIME
-  * hora_fin : TIME
-  * efectivo_declarado : DECIMAL(10,2)
-  * total_ventas : DECIMAL(10,2)
-  * total_ganancia : DECIMAL(10,2)
+package "Corte de caja" #E8F5E9 {
+  entity Movimientos_Efectivo {
+    *id_mov_efectivo : INTEGER <<PK>>
+    --
+    *id_turno : INTEGER <<FK>>
+    *fecha_hora : TEXT
+    *tipo : TEXT [ENTRADA|SALIDA]
+    *monto : REAL
+    *concepto : TEXT
+    *id_usuario : INTEGER <<FK>>
+  }
+
+  entity Corte_De_Caja {
+    *id_corte : INTEGER <<PK>>
+    --
+    *tipo : TEXT [CAJERO|DIA]
+    *fecha : TEXT
+    *hora_inicio : TEXT
+    *hora_fin : TEXT
+    *id_usuario : INTEGER <<FK>>
+    *id_caja : INTEGER <<FK>>
+     id_turno : INTEGER <<FK>>
+    *total_ventas : REAL
+    *total_ganancia : REAL
+    *iva_cobrado : REAL
+  }
+
 }
 
-' ---------------------------------------------------------
-' TABLA PUENTE DE TU DIAGRAMA DE CLASES (CONEXIÓN N:M)
-' ---------------------------------------------------------
+' ── Relaciones (llaves foráneas) ──
+Usuarios |o--o{ Turnos : "cerrado_por"
+Cajas ||--o{ Turnos : "id_caja"
+Usuarios ||--o{ Turnos : "id_usuario"
+Proveedores |o--o{ Productos : "id_proveedor"
+Departamentos |o--o{ Productos : "id_departamento"
+Productos ||--o{ Kit_Componentes : "id_componente"
+Productos ||--o{ Kit_Componentes : "id_kit"
+Turnos ||--o{ Ticket : "id_turno"
+Usuarios ||--o{ Ticket : "id_usuario"
+Productos |o--o{ Detalle_Ticket : "id_producto"
+Ticket ||--o{ Detalle_Ticket : "folio"
+Ticket ||--o{ Pagos_Ticket : "folio"
+Turnos |o--o{ Devoluciones : "id_turno"
+Usuarios ||--o{ Devoluciones : "id_usuario"
+Detalle_Ticket ||--o{ Devoluciones : "id_detalle"
+Turnos ||--o{ Ticket_Pendiente : "id_turno"
+Usuarios ||--o{ Ticket_Pendiente : "id_usuario"
+Productos |o--o{ Detalle_Pendiente : "id_producto"
+Ticket_Pendiente ||--o{ Detalle_Pendiente : "id_pendiente"
+Usuarios ||--o{ Movimientos_Inventario : "id_usuario"
+Productos ||--o{ Movimientos_Inventario : "id_producto"
+Proveedores |o--o{ Compras : "id_proveedor"
+Usuarios ||--o{ Compras : "id_usuario"
+Productos ||--o{ Detalle_Compra : "id_producto"
+Compras ||--o{ Detalle_Compra : "id_compra"
+Usuarios ||--o{ Movimientos_Efectivo : "id_usuario"
+Turnos ||--o{ Movimientos_Efectivo : "id_turno"
+Turnos |o--o{ Corte_De_Caja : "id_turno"
+Cajas ||--o{ Corte_De_Caja : "id_caja"
+Usuarios ||--o{ Corte_De_Caja : "id_usuario"
 
-entity "Detalle_Venta (Tabla Puente)" as detalle #FEF3C7 {
-  * **id_detalle** : INT <<PK, AI>>
-  --
-  * **folio_ticket** : INT <<FK>>
-  * **id_producto** : INT <<FK>>
-  * cantidad : DECIMAL(10,2)
-  * precio_unitario : DECIMAL(10,2)
-  * subtotal : DECIMAL(10,2)
-}
-
-' ---------------------------------------------------------
-' RELACIONES Y CARDINALIDADES (PATA DE GALLO)
-' ---------------------------------------------------------
-
-' Un Usuario registra muchos Tickets (1 a N)
-usuarios ||--o{ ticket : "registra / cobra"
-
-' Un Usuario realiza muchos Cortes de Caja (1 a N)
-usuarios ||--o{ corte : "realiza / firma"
-
-' Un Ticket contiene uno o muchos renglones de Detalle_Venta (1 a N)
-ticket ||..|{ detalle : "contiene"
-
-' Un Producto aparece en cero o muchos renglones de Detalle_Venta (1 a N)
-productos ||..o{ detalle : "se vende en"
+' ── Relación lógica sin llave foránea declarada ──
+Ticket |o..o{ Movimientos_Inventario : "folio_ticket (sin FK)"
 
 @enduml

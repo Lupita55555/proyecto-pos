@@ -1,31 +1,53 @@
-@startuml Proceso de Ajuste de Inventario
-title Proceso de Ajuste de Inventario (Mermas / Salidas / Correcciones)
+@startuml Proceso_Ajuste_Inventario_Conceptual
+title Proceso de Ajuste de Inventario (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
-:Ingresar al apartado de "Ajustes" dentro de Inventario;
-:Ingresar o escanear Código del Producto;
+:Ingresar al módulo de Inventario (F3) y seleccionar la sección "Ajustes";
+:Buscar producto escaneando/escribiendo su código (ENTER) o seleccionándolo por nombre;
 
-if (¿El producto existe en la Base de Datos?) then (sí)
-  :Consultar datos del producto (Nombre, Stock Actual);
-  :Desplegar detalles en pantalla;
-  :Seleccionar Tipo de Ajuste (Entrada por Ajuste / Salida por Merma o Daño);
-  :Ingresar Cantidad a ajustar y Motivo (ej. "Merma", "Conteo erróneo");
-  
-  if (¿Ajuste requiere autorización especial?) then (sí)
-    :Solicitar confirmación de credenciales de Gerente/Admin;
-    if (¿Permisos válidos?) then (sí)
-      :Aprobar ajuste;
-    else (no)
-      :Mostrar mensaje "Permiso denegado";
-      stop
+if (¿El producto existe, está activo y utiliza inventario?) then (sí)
+  :Mostrar datos del producto (descripción, existencia actual, stock mínimo y máximo);
+
+  partition "Configuración del Ajuste" {
+    :Seleccionar tipo de ajuste:
+    • Salida por merma, robo o daño
+    • Entrada por ajuste
+    • Conteo físico (fijar existencia real);
+    :Ingresar cantidad (permite 0 solo en conteo físico) y previsualizar existencia resultante o diferencia;
+    :Seleccionar motivo predefinido o escribir uno personalizado (mínimo 3 caracteres);
+  }
+
+  :Presionar "Aplicar ajuste";
+  :Validar reglas del ajuste (cantidad válida, enteros si es por pieza, sin dejar stock negativo y con diferencia real en conteo);
+
+  if (¿Los datos del ajuste son válidos?) then (sí)
+    :Mostrar resumen del movimiento (existencia anterior, nueva existencia, diferencia y motivo);
+
+    if (¿El usuario actual es Administrador?) then (sí)
+      :Solicitar confirmación directa del ajuste;
+    else (no - Cajero)
+      :Solicitar credenciales de autorización de un Administrador;
     endif
+
+    if (¿Se confirmó o autorizó el ajuste?) then (sí)
+      :Recalcular con existencia vigente, actualizar stock y registrar movimiento en el Kardex (anotando si fue conteo físico y quién autorizó);
+      :Mostrar mensaje de éxito con el cambio de existencia y limpiar pantalla;
+    else (no)
+      :Cancelar operación sin modificar inventario;
+    endif
+  else (no)
+    :Mostrar advertencia con el motivo del error de validación;
   endif
 
-  :Actualizar Stock en Base de Datos (Sumar o Restar unidades);
-  :Registrar la transacción en la Bitácora de Movimientos (Kardex);
-  :Mostrar mensaje de éxito "Ajuste Guardado";
 else (no)
-  :Mostrar alerta "Producto no encontrado";
+  :Mostrar alerta (producto no encontrado, inactivo o no maneja inventario);
 endif
 
 stop

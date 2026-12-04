@@ -1,7 +1,6 @@
-@startuml 06_Arq_Proceso_Corte_Caja
-title Arquitectura de Proceso: Arqueo de Caja y Cierre de Turno
+@startuml Proceso_Corte_Caja_Clases
+title Proceso de Consulta y Registro de Corte de Caja (Nivel Detalle - Clases, objetos y atributos)
 
-skinparam swimlaneWidth 300
 skinparam activity {
   BackgroundColor #F8FAFC
   BorderColor #334155
@@ -9,44 +8,368 @@ skinparam activity {
   FontSize 11
 }
 
-|#E2E8F0|Capa de Presentación (GUI)|
-|#F1F5F9|Capa de Negocio (Clases y Objetos)|
-|#FEF3C7|Capa de Datos (Base de Datos)|
-
-|Capa de Presentación (GUI)|
 start
-:Usuario abre pantalla "Corte" (`Corte de Cajero` / `Corte del Día`);
-:Ingresar conteo físico a ciegas (`efectivo_declarado`);
+:* botón "Corte" de la barra superior (tk.Button)
+* VentanaPrincipal
+** MODULOS (clave, texto, atajo, solo administrador)
+** mostrar("corte")
+** clave_actual
+** vista
+** contenido
+* VistaCorte (vistas/corte.py)
+** master (contenido)
+** modo
+** corte
+** _construir()
+** _refrescar();
 
-|Capa de Negocio (Clases y Objetos)|
-:Instanciar **Corte_De_Caja**, **Registro_Arqueo**, **Finanzas_Resumen** y **Kardex_Turnos**;
-:Ejecutar `Turno.registrarDeclaracionEfectivo(monto)`;
+:* Sesion
+** caja (id_caja, nombre)
+** turno (id_turno)
+** usuario (id_usuario, nombre_real, rol_sistema)
+* VistaCorte
+** corte
+* corte (controlador)
+** calcular(modo, caja, turno_actual)
+* corte (modelo)
+** obtener_turno_con_usuario(id_turno)
+* Turnos
+** id_turno
+** id_usuario
+** id_caja
+** fecha_inicio
+** fecha_fin
+** estado
+** fondo_caja
+* Usuarios
+** nombre_real;
 
-partition "Procesamiento y Análisis Financiero" {
-  |Capa de Datos (Base de Datos)|
-  :<b>[BD: SELECT]</b> Consultar ventas en **Ticket** y flujos en **Movimientos_Caja**;
-  |Capa de Negocio (Clases y Objetos)|
-  :Ejecutar `Movimientos_Caja.CalcularEfectivo()` y `Registro_Arqueo.CalcularEfectivoEsperado()`;
-  :Ejecutar `Finanzas_Resumen.CalcularResumen()` (Ganancia Real e IVA 16%);
-}
+:* header verde (tk.Frame con la etiqueta "CORTE")
+* btn_cajero (tk.Button "Hacer corte de cajero", verde si está activo)
+* btn_dia (tk.Button "Hacer corte del día", gris si está inactivo)
+* intro (tk.Frame con la leyenda del corte)
+* izq y der (tk.Frame de las dos columnas)
+* VistaCorte
+** modo ("CAJERO" por defecto)
+** _pintar()
+** _pintar_intro(c)
+** _seccion(padre, icono, titulo, valor, color)
+** _detalle(padre, etiqueta, valor, color, highlight)
+** _subtotal(padre, valor)
+** _vacia(padre, texto)
+** _lista_movs(padre, movimientos, texto_vacio, color)
+* corte (controlador)
+** calcular(modo="CAJERO", caja, turno_actual) (devuelve el dict corte)
+* funciones auxiliares de la vista
+** _fecha(s)
+** _hora(s);
 
-partition "Auditoría de Caja" {
-  :Calcular `diferencia = efectivoFinalDeclarado - totalVendidoSistema`;
-  if (¿Diferencia == 0?) then (Correcto)
-    :Marcar caja cuadrada;
-  else (Discrepancia)
-    :Registrar faltante o sobrante para reporte de gerencia;
-  endif
-}
+repeat
+  switch (¿Qué acción realiza el usuario en Corte?)
 
-|Capa de Negocio (Clases y Objetos)|
-:Ejecutar `Kardex_Turnos.RegistrarKardex()`, `Turno.consolidarCierre()`\ny `Usuario.cerrarSesion()`;
+  case ( Cambiar entre "Corte de Cajero" y "Corte del Día" )
+    :* btn_cajero (tk.Button "✂ Hacer corte de cajero")
+* btn_dia (tk.Button "📋 Hacer corte del día")
+* VistaCorte
+** _cambiar_modo(modo)
+** modo
+* Sesion
+** usuario (rol_sistema);
+    if (¿Eligió "Corte del Día"?) then (sí)
+      :* VistaCorte
+** _cambiar_modo("DIA")
+* corte (controlador)
+** puede_corte_dia(usuario)
+** CORTE_DIA_SOLO_ADMIN
+* Sesion
+** usuario (rol_sistema);
+      if (¿El usuario actual es Administrador?) then (sí)
+        :* VistaCorte
+** modo = "DIA"
+** _refrescar()
+* corte (controlador)
+** calcular("DIA", caja, turno_actual)
+* corte (modelo)
+** turnos_del_dia(id_caja)
+* Sesion
+** caja (id_caja)
+* Turnos
+** id_caja
+** fecha_inicio (de hoy)
+** estado (ABIERTO o CERRADO)
+** fondo_caja
+** efectivo_declarado
+** efectivo_esperado
+** diferencia
+* Usuarios
+** nombre_real;
+      else (no - Cajero)
+        :* messagebox.showwarning "Acceso restringido"
+* VistaCorte
+** _cambiar_modo(modo)
+** modo (no cambia)
+* corte (controlador)
+** puede_corte_dia(usuario) (devuelve False)
+* Sesion
+** usuario (rol_sistema = CAJERO);
+      endif
+    else (no - Corte de Cajero)
+      :* VistaCorte
+** modo = "CAJERO"
+** _refrescar()
+* corte (controlador)
+** calcular("CAJERO", caja, turno_actual)
+* corte (modelo)
+** obtener_turno_con_usuario(id_turno)
+* Sesion
+** turno (id_turno)
+* Turnos
+** id_turno
+** id_usuario
+** fecha_inicio
+** fecha_fin
+** estado
+* Usuarios
+** nombre_real;
+    endif
 
-|Capa de Datos (Base de Datos)|
-:<b>[BD: INSERT]</b> Guardar cierre definitivo en **Corte_De_Caja**, **Registro_Arqueo** y **Kardex_Turnos**;
-:<b>[BD: UPDATE]</b> Actualizar tabla **Turnos** (`estado_turno = 'Cerrado'`, `fechaHoraFin`);
+  case ( Visualizar resumen y auditoría del corte )
+    if (¿Existen turnos registrados?) then (sí)
+      partition "Cálculo y Desglose Financiero" {
+        :* izq (tk.Frame, columna izquierda "Ventas Totales")
+* der (tk.Frame, columna derecha "Ventas")
+* sección "Ventas" con filas En Efectivo, Con Tarjeta, Con Transferencia, Devoluciones de Ventas y subtotal (tk.Label)
+* VistaCorte
+** _pintar()
+** _seccion(), _detalle(), _subtotal()
+* corte (controlador)
+** calcular()
+** _r(x)
+* corte (modelo)
+** ventas_por_metodo(ids)
+** totales_ticket(ids)
+** suma_devoluciones(turno)
+* Pagos_Ticket
+** metodo (EFECTIVO, TARJETA, TRANSFERENCIA)
+** monto
+* Ticket
+** id_turno
+** estado (PAGADO)
+** total
+* Devoluciones
+** id_turno
+** id_usuario
+** fecha_hora
+** monto
+* corte (dict)
+** ventas_efectivo
+** ventas_tarjeta
+** ventas_transferencia
+** devoluciones
+** ventas_totales (ventas brutas - devoluciones);
+        :* der (tk.Frame, columna derecha)
+* sección "Ganancia" (tk.Label con el valor)
+* sección "Ingresos de contado" con filas Ventas en Efectivo, Ventas con Transferencia y subtotal
+* VistaCorte
+** _pintar()
+** _seccion(), _detalle(), _subtotal()
+* corte (controlador)
+** calcular()
+* corte (modelo)
+** ganancia_y_gravadas(ids)
+* Detalle_Ticket
+** precio_unitario
+** precio_costo
+** cantidad
+** cantidad_devuelta
+** aplica_iva
+** importe
+* corte (dict)
+** ingresos_contado (efectivo + transferencia)
+** ganancia;
+        :* izq (tk.Frame, "Entradas de efectivo")
+* der (tk.Frame, "Salidas de Efectivo")
+* filas de movimientos (tk.Label con hora, concepto y monto)
+* aviso "- No hubo Entradas/Salidas en Efectivo -"
+* aviso "… y N más" (máximo 5 filas)
+* VistaCorte
+** _lista_movs(padre, movimientos, texto_vacio, color)
+** MAX_FILAS_LISTA
+** _vacia(padre, texto)
+* corte (controlador)
+** calcular()
+* corte (modelo)
+** movimientos_efectivo(ids)
+* Movimientos_Efectivo
+** id_turno
+** tipo (ENTRADA o SALIDA)
+** concepto
+** monto
+** fecha_hora
+** id_usuario
+* corte (dict)
+** entradas
+** salidas
+** total_entradas
+** total_salidas;
+        :* izq (tk.Frame, sección "Impuestos")
+* filas "IVA (16%) – Cobrado" y "IVA (16%) – Ventas Gravadas" (tk.Label)
+* fila "Incluye descuento de IVA por devoluciones" (solo si hubo)
+* VistaCorte
+** _pintar()
+** _detalle()
+* corte (controlador)
+** IVA_TASA (0.16, de controladores.venta)
+** _iva_devuelto(turnos)
+* corte (modelo)
+** detalle_devoluciones(turno)
+** totales_ticket(ids)
+** ganancia_y_gravadas(ids)
+* Devoluciones
+** monto
+** id_detalle
+* Detalle_Ticket
+** aplica_iva
+** importe
+* Ticket
+** iva
+* corte (dict)
+** iva_cobrado (IVA de tickets - IVA devuelto)
+** ventas_gravadas (gravadas - gravado devuelto)
+** iva_devuelto;
+      }
 
-|Capa de Presentación (GUI)|
-:Imprimir Reporte de Corte, bloquear interfaz y regresar a Login;
+      if (¿El usuario es Administrador?) then (sí)
+        :* izq (tk.Frame, sección "Dinero en Caja")
+* filas Fondo de caja, Ventas en Efectivo, Entradas, Salidas, Devoluciones en efectivo y subtotal (tk.Label)
+* VistaCorte
+** _oculta_caja() (devuelve False)
+** _detalle(), _subtotal()
+* corte (controlador)
+** CAJERO_VE_DINERO_EN_CAJA
+** calcular()
+* Sesion
+** es_admin (True)
+* Turnos
+** fondo_caja
+* corte (dict)
+** fondo
+** ventas_efectivo
+** total_entradas
+** total_salidas
+** devoluciones
+** dinero_en_caja (fondo + efectivo + entradas - salidas - devoluciones);
+        if (¿Hay turnos ya cerrados con arqueo?) then (sí)
+          :* der (tk.Frame, sección "Arqueo de caja")
+* filas Efectivo declarado, Efectivo esperado y Diferencia (tk.Label; resaltada en rojo si hay faltante o sobrante)
+* VistaCorte
+** _pintar()
+** _detalle(padre, etiqueta, valor, color, highlight)
+* corte (dict)
+** turnos_cerrados
+** declarado
+** esperado
+** diferencia (0 = "Caja cuadrada", menor a 0 = "Faltante", mayor a 0 = "Sobrante")
+* Turnos
+** estado (CERRADO)
+** efectivo_declarado
+** efectivo_esperado
+** diferencia;
+        endif
+      else (no - Cajero)
+        :* izq (tk.Frame, sección "Dinero en Caja")
+* aviso gris "- Solo visible para el administrador -" (tk.Label)
+* sección "Arqueo de caja" no se dibuja
+* VistaCorte
+** _oculta_caja() (devuelve True)
+** _vacia(padre, texto)
+* corte (controlador)
+** CAJERO_VE_DINERO_EN_CAJA (False)
+* Sesion
+** es_admin (False);
+      endif
+    else (no)
+      :* izq (tk.Frame)
+* aviso "No hay turnos registrados hoy en esta caja." (tk.Label)
+* VistaCorte
+** _pintar()
+* corte (dict)
+** sin_turnos (True);
+    endif
+
+  case ( Registrar este corte )
+    :* botón "💾 Registrar este corte" (tk.Button azul)
+* VistaCorte
+** _registrar()
+** corte
+* corte (dict)
+** sin_turnos
+** modo
+** abiertos
+** nombre
+** ventas_totales
+** ganancia;
+    if (¿Existen turnos por registrar?) then (sí)
+      if (¿Es "Corte del Día" y todavía hay turnos abiertos sin cerrar?) then (sí)
+        :* messagebox.askyesno "Turnos abiertos"
+* VistaCorte
+** _registrar()
+* corte (dict)
+** modo ("DIA")
+** abiertos (lista de turnos)
+* Turnos
+** estado (ABIERTO)
+* Usuarios
+** nombre_real (nombres de los turnos abiertos);
+      endif
+      :* messagebox.askyesno "Registrar corte"
+* VistaCorte
+** _registrar()
+* corte (dict)
+** modo
+** nombre
+** ventas_totales
+** ganancia
+* dinero
+** formato(x);
+      if (¿Confirma el registro?) then (sí)
+        :* messagebox.showinfo "Corte registrado" (con el folio)
+* messagebox.showerror "No se pudo registrar" (si ocurre ErrorCorte)
+* VistaCorte
+** _registrar()
+* corte (controlador)
+** registrar(corte, usuario)
+** puede_corte_dia(usuario)
+** ErrorCorte
+* corte (modelo)
+** insertar_corte(tipo, fecha, hora_inicio, hora_fin, id_usuario, id_caja, id_turno, total_ventas, total_ganancia, iva_cobrado)
+* db.conexion
+** ejecutar(sql, parametros)
+* Sesion
+** usuario (id_usuario)
+* Corte_De_Caja
+** id_corte (folio)
+** tipo (CAJERO o DIA)
+** fecha
+** hora_inicio
+** hora_fin
+** id_usuario
+** id_caja
+** id_turno (NULL en corte del día)
+** total_ventas
+** total_ganancia
+** iva_cobrado;
+      endif
+    else (no)
+      :* messagebox.showinfo "Corte" ("No hay turnos que registrar.")
+* VistaCorte
+** _registrar()
+* corte (dict)
+** sin_turnos (True);
+    endif
+
+  endswitch
+repeat while (¿Permanece en la pantalla de Corte?) is (sí)
+
 stop
 @enduml

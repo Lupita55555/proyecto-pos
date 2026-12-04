@@ -1,39 +1,99 @@
-@startuml Proceso de Gestión y Alta de Productos
-title Proceso de Gestión y Alta de Productos
+@startuml Proceso_Gestion_Y_Alta_Productos_Conceptual
+title Proceso de Gestión y Alta de Productos (Nivel Conceptual - Qué se hace)
+
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontName Arial
+  FontSize 11
+}
 
 start
 :Administrador ingresa al catálogo de Productos (F2);
-:Selecciona opción "+ Nuevo" o "Modificar";
-:Ingresar / Escanear Código de Barras;
-:Ingresar Descripción y Departamento del producto;
-:Configurar Tipo de Venta (Por Unidad, A Granel, Kit/Paquete);
+:Mostrar listado de productos (resaltando en rojo aquellos en stock mínimo o menor) y preparar formulario de nuevo producto;
 
-partition "Cálculo de Precios en Tiempo Real" {
-  :Ingresar Precio Costo;
-  :Ingresar Porcentaje de Ganancia (ej: 20%);
-  :Calcular automáticamente: PrecioVenta = Costo * (1 + Ganancia / 100);
-  :Mostrar Precio Venta calculado en pantalla;
-  :Ingresar opcionalmente Precio Mayoreo;
-}
+repeat
+  switch (¿Qué acción realiza el Administrador en Productos?)
 
-partition "Configuración de Inventario" {
-  if (¿El producto utiliza inventario?) then (sí)
-    :Activar Checkbox "Utiliza Inventario";
-    :Ingresar Stock Actual (Existencia en este momento);
-    :Ingresar Stock Mínimo y Stock Máximo para alertas;
-  else (no)
-    :Desactivar control de stock (Servicios / Copias);
-  endif
-}
+  case ( Buscar producto en la lista )
+    :Filtrar catálogo en tiempo real por código de barras o descripción;
 
-:Presionar botón "Crear Artículo" / "Guardar";
-if (¿Código de barras es único?) then (sí)
-  :Guardar registro en la Base de Datos;
-  :Mostrar mensaje de confirmación "Producto guardado con éxito";
-  :Limpiar formulario;
-else (no)
-  :Mostrar error "El Código de Barras ya existe en el sistema";
-endif
+  case ( Administrar catálogos auxiliares )
+    :Abrir gestión de Departamentos o Proveedores (agregar, editar o eliminar);
+    :Actualizar listas desplegables del formulario y refrescar catálogo;
+
+  case ( Importar desde Excel o Descargar plantilla )
+    if (¿Qué opción eligió?) then ( Descargar plantilla )
+      :Generar archivo plantilla de Excel para carga masiva;
+    else ( Importar Excel )
+      :Seleccionar archivo Excel, validar registros e importar productos masivamente;
+      :Actualizar catálogos y refrescar listado de productos;
+    endif
+
+  case ( Eliminar producto )
+    if (¿Hay un producto seleccionado en la lista?) then (sí)
+      :Pedir confirmación advirtiendo que dejará de aparecer en ventas e inventario pero conservará su historial;
+      if (¿Confirma eliminación?) then (sí)
+        :Desactivar producto del catálogo y refrescar lista;
+      endif
+    else (no)
+      :Solicitar seleccionar un producto de la lista;
+    endif
+
+  case ( Crear nuevo (+ Nuevo) o Modificar producto )
+    if (¿Es modificación?) then (sí)
+      :Cargar datos actuales del producto seleccionado en el formulario;
+    else (no)
+      :Limpiar formulario con ganancia predeterminada del 20%;
+    endif
+
+    :Ingresar o escanear Código de Barras y Descripción;
+    :Seleccionar Tipo de Venta (Por Unidad/Pieza o A Granel);
+
+    partition "Cálculo Bidireccional de Precios" {
+      :Capturar Precio Costo y Porcentaje de Ganancia (o Precio Venta directo);
+      :Calcular automáticamente el Precio Venta (o recalcular el % de Ganancia);
+      :Ingresar opcionalmente Precio Mayoreo;
+    }
+
+    :Seleccionar Departamento, Proveedor y si el precio incluye IVA (16%);
+
+    partition "Configuración de Inventario" {
+      if (¿El producto utiliza inventario?) then (sí)
+        :Activar control de stock;
+        if (¿Es producto nuevo?) then (sí)
+          :Capturar existencia inicial, stock mínimo y stock máximo;
+        else (no)
+          :Bloquear edición directa de existencia (indicar uso de Ajustes de Inventario) y permitir editar mínimo/máximo;
+        endif
+      else (no)
+        :Desactivar control de stock (servicios, copias, etc.);
+      endif
+    }
+
+    :Presionar "Crear artículo" / "Guardar cambios";
+    :Validar reglas de negocio (campos obligatorios, precios coherentes, cantidades enteras si es por pieza y mínimo/máximo);
+
+    if (¿Los datos cumplen las reglas y el código está disponible?) then (sí)
+      if (¿Es producto nuevo con inventario y existencia inicial mayor a 0?) then (sí)
+        :Guardar producto y registrar movimiento de entrada por inventario inicial;
+      else (no)
+        :Guardar cambios del producto;
+      endif
+      :Mostrar confirmación "Producto guardado con éxito", limpiar formulario y refrescar lista;
+    else (no)
+      if (¿Es alta nueva y el código pertenece a un producto eliminado previamente?) then (sí)
+        :Preguntar si desea reactivarlo conservando su existencia anterior;
+        if (¿Acepta reactivar?) then (sí)
+          :Reactivar producto con los nuevos datos, mostrar confirmación y refrescar lista;
+        endif
+      else (no)
+        :Mostrar advertencia con el motivo del error (datos inválidos o código duplicado);
+      endif
+    endif
+
+  endswitch
+repeat while (¿Continúa en el módulo de Productos?) is (sí)
 
 stop
 @enduml
